@@ -114,7 +114,7 @@
                         <td><code title="${esc(owner)}">${esc(ownerShort)}</code></td>
                         <td><a href="${esc(safeHref(ark.url))}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline-info"><i class="fas fa-external-link-alt"></i> Link</a></td>
                         <td><span class="text-muted" title="${esc(cid)}">${esc(cidShort)}</span></td>
-                        <td><button type="button" class="btn btn-xs btn-warning btn-metadata"><i class="fas fa-code"></i> JSON</button></td>
+                        <td><button type="button" class="btn btn-xs btn-warning btn-metadata"><i class="fas fa-code"></i> Original</button></td>
                     `;
 
                     tr.querySelector('.btn-metadata').addEventListener('click', () => showMetadata(metadataUrl, ark.pid || ''));
@@ -128,7 +128,7 @@
     });
 
     window.showMetadata = function(url, pid) {
-        document.getElementById('metadataModalLabel').innerText = `Metadata for ${pid}`;
+        document.getElementById('metadataModalLabel').innerText = `Original metadata for ${pid}`;
         document.getElementById('metadataContent').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading metadata...';
         $('#metadataModal').modal('show');
         

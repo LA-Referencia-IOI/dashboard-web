@@ -69,7 +69,7 @@ class ArkApiProxyTest extends TestCase
         $this->assertSame('{"title":"Example"}', $response->getContent());
         Http::assertSent(function ($request) {
             return $request->url() ===
-                'http://10.20.30.20:8002/api/v1/arks/ark:/12345/example?metadata=true';
+                'http://10.20.30.20:8002/api/v1/arks/ark:/12345/example?metadata=original';
         });
     }
 }

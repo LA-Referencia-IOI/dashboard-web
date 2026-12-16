@@ -90,7 +90,7 @@ class ArkController extends Controller
         try {
             $upstream = Http::timeout(15)->get(
                 $resolverApiUrl . '/api/v1/arks/' . $pid,
-                ['metadata' => 'true']
+                ['metadata' => 'original']
             );
         } catch (ConnectionException $exception) {
             return response()->json([

@@ -200,8 +200,21 @@ class TestController extends Controller
             // 8. Resolve Metadata
             $log("8. Resolving ?metadata...");
             $res = Http::timeout(180)->get("$resolverApiV1/arks/$ark?metadata");
-            if (!$res->successful() || strpos($res->header('content-type'), 'xml') === false) throw new \Exception("Resolver ?metadata failed: " . $res->body());
-            $log("Resolver ?metadata OK.");
+            $xml = $res->successful() ? simplexml_load_string($res->body(), 'SimpleXMLElement', LIBXML_NONET) : false;
+            if ($xml === false) {
+                throw new \Exception("Resolver returned invalid Dublin Core XML.");
+            }
+            $xml->registerXPathNamespace('oai', 'http://www.openarchives.org/OAI/2.0/oai_dc/');
+            $xml->registerXPathNamespace('dc', 'http://purl.org/dc/elements/1.1/');
+            $titles = $xml->xpath('/oai:dc/dc:title');
+            if (!$titles || (string) $titles[0] !== $l1Metadata['title']) {
+                throw new \Exception("Resolver Dublin Core title did not match the deposit.");
+            }
+            $original = Http::timeout(180)->get("$resolverApiV1/arks/$ark?metadata=original");
+            if (!$original->successful() || $original->body() !== $l2Xml) {
+                throw new \Exception("Resolver original bytes did not match the deposit.");
+            }
+            $log("Resolver Dublin Core title and original bytes verified.");
 
             // 9. Verify IPFS
             $log("9. Verifying IPFS storage...");
