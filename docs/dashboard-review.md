@@ -57,7 +57,11 @@ in an isolated lab outside the Dashboard.
 Authority balance queries return live results to all profiles. Only an
 administrator's query can persist wallet details or balance history.
 
-Personal settings accept only personal fields and reject profile changes.
+The administrator form uses POST to create a user and PUT to edit one.
+Creation requires a confirmed password and defaults to Viewer. Leaving the
+password blank during an edit preserves the existing password. Both forms
+warn before leaving with unsaved edits. My profile shares the personal fields
+and omits the role selector. Personal settings reject profile changes.
 Only the owner can change their picture. Administrators assign roles through
 user management. Demotion and deletion lock the administrator rows inside a
 transaction to protect the last administrator.
@@ -189,7 +193,7 @@ without sending external requests.
 ## Institution access
 
 The Dashboard uses session authentication and global roles. Institution
-forms accept registry and contact details. Editing contact information
+forms submit the authority ID only on creation. Editing contact information
 preserves the assigned authority and leaves stored node fields untouched.
 The deployer controls network membership. Minter validates authority
 signatures independently of the Dashboard session.
@@ -198,7 +202,7 @@ signatures independently of the Dashboard session.
 
 | Area | Finding and follow-up |
 | --- | --- |
-| Maintainability | Consolidate the user forms and review the shared deletion dialog. |
+| Maintainability | Review the shared deletion dialog. |
 
 ## Verification scope
 

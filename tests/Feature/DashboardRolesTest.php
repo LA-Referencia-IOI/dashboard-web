@@ -424,6 +424,7 @@ class DashboardRolesTest extends TestCase
         $this->actingAs($this->account(3));
         $this->get('/dashboard/authority/' . $authority->id)->assertOk()->assertSeeText('New institution');
         $this->get('/dashboard/institution/create?authority_id=' . $authority->id)->assertOk()
+            ->assertSee('name="authority_id"', false)
             ->assertDontSee('numberNodes')->assertDontSee('typeNodes');
         $data = ['name' => 'Library', 'type' => '2', 'latitude' => '0', 'longitude' => '0',
             'responsible' => 'Contact', 'email' => 'library@example.org'];
@@ -434,6 +435,7 @@ class DashboardRolesTest extends TestCase
         $nodes = ['numberNodes' => '3', 'typeNodes' => '1', 'detailsNodes' => 'sample'];
         DB::table('institutions')->where('id', $institution->id)->update($nodes);
         $this->get('/dashboard/institution/edit/' . $institution->id)->assertOk()
+            ->assertDontSee('name="authority_id"', false)
             ->assertDontSee('numberNodes')->assertDontSee('typeNodes')->assertDontSee('detailsNodes');
 
         $data['name'] = 'Library updated';

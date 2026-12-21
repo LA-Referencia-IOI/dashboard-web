@@ -19,40 +19,26 @@
                     </ul>
                 </div>
             @endif
-            @isset($isPatientRecord)
-                {{ Form::open(['route' => 'patients.store', 'role' => 'form', 'class' => 'areyousure']) }}
+            @if ($user->exists)
+                {{ Form::model($user, ['route' => ['users.update', $user], 'method' => 'PUT', 'class' => 'areyousure']) }}
             @else
-                {{ Form::open(['route' => 'users.store', 'role' => 'form', 'class' => 'areyousure']) }}
-            @endisset
+                {{ Form::open(['route' => 'users.store', 'class' => 'areyousure']) }}
+            @endif
                 <div class="box box-solid">
                     <div class="box-header with-border">
-                        <h3 class="box-title" style="margin-top: 10px;">
-                            @isset($title)
-                                {{ $title }}
-                            @else
-                                User Information
-                            @endisset
-                        </h3>
+                        <h3 class="box-title">{{ $user->exists ? 'Edit user' : 'New user' }}</h3>
                     </div>
-                    <!-- /.box-header -->
                     <div class="box-body">
-                        <h6 class="heading-small text-muted mb-4">
-                            Attention!
-                            <br>
-                            <br>
-                            Email, Password, Password Confirmation, and Name fields are mandatory.
-                        </h6>
+                        <p class="text-muted">
+                            {{ $user->exists ? 'Name and email are required.' : 'Enter a name, email and password, then confirm the password.' }}
+                        </p>
                         @include('dashboard.user.partials.form', ['manageProfile' => true])
                     </div>
-                    <!-- /.box-body -->
                     <div class="box-footer">
-                        {{ Form::submit('Save Data', ['class' => 'btn btn-custom']) }}
+                        {{ Form::submit('Save changes', ['class' => 'btn btn-custom']) }}
                     </div>
                 </div>
-                <!-- /.box -->
             {{ Form::close() }}
         </div>
-        <!-- /.col-md-8 -->
     </div>
-    <!-- /.row -->
 @stop

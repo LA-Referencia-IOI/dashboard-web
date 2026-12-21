@@ -7,7 +7,7 @@
     </div>
 </div>
 
-@if (isset($showPasswordTip) && $showPasswordTip)
+@if ($user->exists)
     <h6 class="heading-small text-muted">To change your password, enter it twice and save your changes.</h6>
 @endif
 
@@ -34,7 +34,7 @@
             {{ Form::text('name', null, ['class' => 'form-control']) }}
         </div>
     </div>
-    @if (!empty($manageProfile))
+    @if ($manageProfile)
         <div class="col-md-4">
             <div class="form-group">
                 {{ Form::label('profile', 'Profile') }}

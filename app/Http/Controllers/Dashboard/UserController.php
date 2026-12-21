@@ -11,8 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
-    private $viewPath = 'dashboard.user.';
-
     public function index(Request $request)
     {
         $total = User::count();
@@ -24,12 +22,12 @@ class UserController extends Controller
         } else {
             $users = User::orderBy('name')->paginate(config('pagination.default'));
         }
-        return view($this->viewPath . 'index', compact('users', 'total', 's'));
+        return view('dashboard.user.index', compact('users', 'total', 's'));
     }
 
     public function create()
     {
-        return view($this->viewPath . 'create');
+        return view('dashboard.user.form', ['user' => new User()]);
     }
 
     public function store(UserRequest $request)
@@ -42,7 +40,7 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        return view($this->viewPath . 'edit', ['user' => $user]);
+        return view('dashboard.user.form', ['user' => $user]);
     }
 
     public function update(UserRequest $request, User $user)

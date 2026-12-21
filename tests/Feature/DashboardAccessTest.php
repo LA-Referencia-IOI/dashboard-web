@@ -61,6 +61,31 @@ class DashboardAccessTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'reader@example.org', 'profile' => 2]);
     }
 
+    public function test_user_form_requires_a_password_only_on_creation(): void
+    {
+        $this->actingAs($this->administrator());
+        $data = ['name' => 'Member', 'email' => 'member@example.org', 'profile' => 2];
+        $this->get('/dashboard/user/create')->assertOk()
+            ->assertSee('action="' . route('users.store') . '"', false)
+            ->assertSee('class="areyousure"', false)
+            ->assertSeeInOrder(['name="profile"', '>Viewer</option>', '>Operator</option>', '>Administrator</option>'], false)
+            ->assertDontSeeText('To change your password');
+        $this->postJson('/dashboard/user/create', $data)->assertStatus(422)->assertJsonValidationErrors('password');
+
+        $member = User::create($data + ['password' => bcrypt('original-password')]);
+        $this->get('/dashboard/user/edit/' . $member->id)->assertOk()
+            ->assertSee('action="' . route('users.update', $member) . '"', false)
+            ->assertSee('name="_method" type="hidden" value="PUT"', false)
+            ->assertSee('class="areyousure"', false)
+            ->assertSee('value="' . $member->email . '"', false)
+            ->assertSeeText('To change your password');
+        $data['name'] = 'Updated member';
+        $this->put('/dashboard/user/' . $member->id, $data + ['password' => ''])
+            ->assertRedirect(route('users.index'));
+        $this->assertSame($member->password, $member->fresh()->password);
+        $this->assertDatabaseHas('users', $data);
+    }
+
     public function test_login_keeps_the_gateway_prefix_and_requests_only_the_block_height(): void
     {
         // The gateway removes the prefix from the request path, but public URLs must retain it.
