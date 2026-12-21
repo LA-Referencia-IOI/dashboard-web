@@ -75,6 +75,11 @@ Run exercises that write data using a separate test client in an isolated lab.
 The Dashboard no longer serves the Server Tests page, its run action or its
 log download. Existing test logs are left untouched.
 
+Infrastructure monitoring runs outside the Dashboard. Grafana and Prometheus
+are links to external tools. The Dashboard neither collects host metrics nor
+queries those tools for time series. The existing worker and service checks
+remain available independently of those links.
+
 ## Persistence and recovery
 
 The deployer supplies MySQL credentials and an `APP_KEY` in private runtime

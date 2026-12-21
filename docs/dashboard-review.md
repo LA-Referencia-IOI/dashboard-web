@@ -27,7 +27,7 @@ records. Profiles apply to the entire Dashboard deployment.
 
 | Capability | Administrator (0) | Operator (3) | Viewer (2) |
 | --- | --- | --- | --- |
-| Home, workers, aggregate failures, resources, service health and Block Explorer | Yes | Yes | Yes |
+| Home, workers, aggregate failures, service health and Block Explorer | Yes | Yes | Yes |
 | View authorities, balances, institutions, NAANs, recent ARKs and metadata | Yes | Yes | Yes |
 | Edit own name, email, password, picture and menu preferences | Yes | Yes | Yes |
 | Detailed worker failures, Grafana and Prometheus links, service URLs | Yes | Yes | No |
@@ -145,11 +145,28 @@ shows text only. It ignores late replies for previous selections and separates
 a missing document from a failed lookup. Neither proxy follows redirects or
 relays upstream error bodies.
 
+## Server Resources retirement
+
+The former page reported system load as CPU utilization and sampled the root
+filesystem visible to PHP. Those values could not describe the resources of
+the deployment's individual hosts or data volumes. Removing the page also
+removes its five-second polling loop and repeated history queries.
+
+After upgrading, both `/dashboard/server-resources` and
+`/dashboard/server-resources/api-data` return 404. Use the existing Grafana
+and Prometheus links on **dARK Liveness** for infrastructure monitoring when
+configured. They remain visible to administrators and operators only.
+
+Laravel no longer schedules or registers `server:record-disk-space`. If an
+external scheduler invokes that specific command directly, retire that entry.
+Keep shared Laravel scheduler jobs for other commands. No database migration
+is required. The original migration and the `server_resource_histories` table
+remain in place. The Dashboard no longer reads or writes those rows.
+
 ## Other findings for a separate change
 
 | Area | Finding and follow-up |
 | --- | --- |
-| Resources | Load average is labeled as a percentage. Disk usage measures the Dashboard filesystem. Ascending order with a limit of 30 selects the oldest samples. Clarify the scope and show the latest samples. |
 | Network and diagnostics | Logs and backup use fixed external destinations. The network-check API returns HTTP 404 even on its success branch. |
 | Maintainability | Menu entries live in both configuration and the event provider. Form templates retain unrelated legacy branches. Consolidate only after deciding which actions to keep. |
 
@@ -157,8 +174,8 @@ relays upstream error bodies.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 63 route gates and
-16 page responses for each current profile and legacy ID 1, including HTTP
+CSRF and a stripped gateway prefix. The role tests check all 61 route gates and
+15 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the
 former runner, execution, log and URL editing routes for every profile.
@@ -230,3 +247,12 @@ Admin API and Resolver responses were simulated. Tests covered original XML
 bytes with Unicode and CRLF, missing metadata, redirects, failures and invalid
 payloads. Node tests exercised the Blade scripts with a simulated DOM, including
 an out-of-order response after switching ARKs. No live deployment was queried.
+
+### Server Resources regression checks
+
+The full PHP suite passed 93 tests with 1,713 assertions on SQLite. The seven
+Node view tests and the two-process cache check passed. A separate disposable
+MySQL 8.0 run passed nine cases with 122 assertions using per-test transactions.
+The cases covered menu and monitoring link visibility, both removed endpoints,
+preservation of a historical sample for each profile and absence of the disk
+capture from Artisan and the Laravel schedule.

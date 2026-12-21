@@ -7,6 +7,8 @@ use App\Models\File;
 use App\Models\Institution;
 use App\Models\Naan;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -62,7 +64,7 @@ class DashboardRolesTest extends TestCase
             'authorities.balanceHistoryData', 'institutions.index', 'naans.index',
             'institutions.index-ark', 'arks.api.recent', 'arks.api.count', 'arks.api.metadata',
             'settings.index', 'settings.update', 'settings.changeMenu', 'image.upload', 'image.destroy',
-            'server-resources.index', 'server-resources.apiData', 'workers.index', 'workers.apiData',
+            'workers.index', 'workers.apiData',
             'tests.api_health', 'tests.check_apis',
         ];
         $operations = [
@@ -86,7 +88,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(63, $count);
+        $this->assertSame(61, $count);
     }
 
     /** @dataProvider profiles */
@@ -94,7 +96,7 @@ class DashboardRolesTest extends TestCase
     {
         $this->actingAs($this->account($profile));
         $pages = ['', 'settings', 'naans', 'authorities', 'institutions', 'arks',
-            'server-resources', 'workers', 'tests/api-health'];
+            'workers', 'tests/api-health'];
         foreach ($pages as $path) {
             $this->get('/dashboard/' . $path)->assertOk();
         }
@@ -119,6 +121,29 @@ class DashboardRolesTest extends TestCase
         } else {
             $health->assertDontSeeText('Grafana')->assertDontSeeText('Prometheus');
             $naan->assertDontSeeText('New NAAN');
+        }
+    }
+
+    /** @dataProvider profiles */
+    public function test_server_resources_are_retired_without_losing_historical_samples(int $profile): void
+    {
+        $sample = ['disk_total_gb' => 80, 'disk_used_gb' => 30, 'disk_available_gb' => 50];
+        DB::table('server_resource_histories')->insert($sample);
+        $this->actingAs($this->account($profile));
+        $this->get('/dashboard/tests/api-health')->assertOk()
+            ->assertDontSeeText('Server Resources')->assertDontSee('dashboard/server-resources');
+        $this->get('/dashboard/server-resources')->assertNotFound();
+        $this->getJson('/dashboard/server-resources/api-data')->assertNotFound();
+        $this->assertDatabaseCount('server_resource_histories', 1);
+        $this->assertDatabaseHas('server_resource_histories', $sample);
+        Http::assertNothingSent();
+    }
+
+    public function test_disk_capture_is_neither_registered_nor_scheduled(): void
+    {
+        $this->assertArrayNotHasKey('server:record-disk-space', Artisan::all());
+        foreach (app(Schedule::class)->events() as $event) {
+            $this->assertStringNotContainsString('server:record-disk-space', (string) $event->command);
         }
     }
 

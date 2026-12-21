@@ -10,7 +10,6 @@ use App\Http\Controllers\Dashboard\ArkController;
 use App\Http\Controllers\Dashboard\SettingController;
 use App\Http\Controllers\Dashboard\LivenessController;
 use App\Http\Controllers\Dashboard\NaanController;
-use App\Http\Controllers\Dashboard\ServerResourceController;
 use App\Http\Controllers\Dashboard\WorkerController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -107,9 +106,6 @@ Route::group(['middleware' => ['https.protocol']], function () {
 
             Route::put('image/{id}/upload', [ImageController::class, 'upload'])->name('image.upload');
             Route::delete('image/destroy/{file}', [ImageController::class, 'destroy'])->name('image.destroy');
-
-            Route::get('server-resources', [ServerResourceController::class, 'index'])->name('server-resources.index');
-            Route::get('server-resources/api-data', [ServerResourceController::class, 'apiData'])->name('server-resources.apiData');
 
             Route::get('workers', [WorkerController::class, 'index'])->name('workers.index');
             Route::get('workers/api-data', [WorkerController::class, 'apiData'])->name('workers.apiData');

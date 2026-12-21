@@ -111,6 +111,11 @@ The navigation menu links the **dARK Liveness** page (route
 Liveness is read-only for every profile. Change the managed service URLs
 through the inventory and dark-deployer. The Dashboard does not edit `.env`.
 
+For infrastructure metrics, administrators and operators can open **Grafana**
+or **Prometheus** from **dARK Liveness** when those links are configured.
+The Server Resources page and daily disk capture have been retired. Existing
+disk samples remain in MySQL. See [the upgrade notes](docs/dashboard-review.md#server-resources-retirement).
+
 The Dashboard does not run end-to-end tests that change platform data.
 Use an external client in an isolated lab for workflows that create authorities,
 authorize NAANs or mint ARKs. Liveness alone cannot verify those workflows.
