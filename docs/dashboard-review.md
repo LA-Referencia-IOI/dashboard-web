@@ -9,7 +9,7 @@ records. Profiles apply to the entire Dashboard deployment.
 - Public self-registration is disabled. Neither GET nor POST at `/register`
   is routed. The password reset routes remain registered. Existing users
   sign in as before. Administrators create accounts through **Users → New User**.
-- The UI uses English, including Laravel validation, AdminLTE, date pickers,
+- The UI uses English, including Laravel validation, AdminLTE,
   profile forms, dialogs and feedback. There is no language selector.
   User content, record metadata, external responses and stored identifiers
   retain their original values. The configured time zone is unchanged.
@@ -198,11 +198,31 @@ preserves the assigned authority and leaves stored node fields untouched.
 The deployer controls network membership. Minter validates authority
 signatures independently of the Dashboard session.
 
-## Other findings for a separate change
+## Forms and confirmation dialogs
 
-| Area | Finding and follow-up |
-| --- | --- |
-| Maintainability | Review the shared deletion dialog. |
+The user list, personal picture and NAAN list use one shared Bootstrap
+dialog per page. The opening button supplies a named-route URL and a label.
+The script displays the label as text, enables confirmation only for a
+specific target and clears it when the dialog closes. The form submits the
+CSRF token and DELETE method override. Route binding identifies the record.
+The server checks the role, picture ownership and last administrator rule
+independently of the dialog.
+
+The public `/documentation` page renders directly from its Blade view and
+uses `public/frontEnd/images/ark-type.png`. The root redirects to sign-in.
+Only include browser dependencies used by the application. The user form
+uses Are You Sure to warn before navigating away from unsaved changes.
+
+### Local navigation and form checks
+
+PHPUnit passed 118 tests with 1,845 assertions on SQLite. Checks included
+the ten sidebar destinations behind a gateway, profile visibility, user
+validation, institution ownership, documentation and deletion forms.
+All ten Node tests passed, as did the two-process cache check. A local
+headless Chrome check used rendered buttons for two synthetic users and
+the bundled jQuery and Bootstrap scripts. After cancelling the first
+selection, confirmation targeted the second user and only the two expected
+form fields were present. The browser intercepted submission locally.
 
 ## Verification scope
 

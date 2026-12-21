@@ -1,158 +1,37 @@
 $(function () {
   $.ajaxSetup({
     headers: {
-      "X-CSRF-TOKEN": $('input[name="_token"]').val(),
+      "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content"),
     },
   });
 
   $('[data-toggle="tooltip"]').tooltip();
+  $("form.areyousure").areYouSure({
+    message: "You have unsaved changes. Leave this page?",
+  });
 
-  // Wait for Select2 to initialize before tracking unsaved changes.
-  setTimeout(() => {
-    $("form.areyousure").areYouSure({
-      message:
-        "You have unsaved changes. Leave this page?",
-    });
-  }, 2000);
+  // Bootstrap provides the button that opened the dialog on each attempt.
+  $("#confirm-delete")
+    .on("show.bs.modal", function (event) {
+      const button = event.relatedTarget;
+      if (!button || !button.dataset.deleteUrl || !button.dataset.deleteLabel) {
+        event.preventDefault();
+        return;
+      }
 
-  $(".datepicker")
-    .datepicker({
-      autoclose: true,
-      language: "en",
-      format: "dd/mm/yyyy",
+      this.querySelector("form").action = button.dataset.deleteUrl;
+      this.querySelector("#delete-label").textContent = button.dataset.deleteLabel;
+      this.querySelector('button[type="submit"]').disabled = false;
     })
-    .mask("00/00/0000", {
-      placeholder: "__/__/____",
+    .on("hidden.bs.modal", function () {
+      this.querySelector("form").removeAttribute("action");
+      this.querySelector("#delete-label").textContent = "";
+      this.querySelector('button[type="submit"]').disabled = true;
     });
-
-  $(".datepicker-only-year").datepicker({
-    autoclose: true,
-    language: "en",
-    format: "yyyy",
-    viewMode: "years",
-    minViewMode: "years",
-  });
-
-  $(".datepicker-only-month-year").datepicker({
-    autoclose: true,
-    language: "en",
-    format: "mm-yyyy",
-    startView: "months",
-    minViewMode: "months",
-  });
-
-  // https://igorescobar.github.io/jQuery-Mask-Plugin/docs.html
-  $(".money").mask("000.000.000.000.000,00", {
-    reverse: true,
-  });
-
-  $(".cpf").mask("000.000.000-00", { reverse: true });
-
-  $(".cep").mask("00000-000", { reverse: true });
-
-  $(".cnpj").mask("00.000.000/0000-00", { reverse: true });
-
-  $(".only-numbers").mask("0#");
-
-  $(".percent").mask("##0,00", {
-    reverse: true,
-  });
-
-  $(".uppercase").keyup(function () {
-    $(this).val($(this).val().toUpperCase());
-  });
-
-  var SPMaskBehavior = function (val) {
-      return val.replace(/\D/g, "").length === 11
-        ? "(00) 00000-0000"
-        : "(00) 0000-00009";
-    },
-    spOptions = {
-      onKeyPress: function (val, e, field, options) {
-        field.mask(SPMaskBehavior.apply({}, arguments), options);
-      },
-    };
-
-  $(".phone").mask(SPMaskBehavior, spOptions);
 });
 
-function showAlert(title, message, button) {
-  var title = title || "Notice";
-  var message = message || "Fields marked with an asterisk are required.";
-  var button = button || "OK";
-
-  $("#modal-alert .title").html(title);
-  $("#modal-alert .message").html(message);
-  $("#modal-alert .btn-name").html(button);
-
-  $("#modal-alert").modal({
-    show: true,
-  });
-}
-
-function confirmDelete(id, route, model) {
-  route = route || false;
-  model = model || false;
-
-  var oldUrlAction = $("#modal-notification").parent().attr("action");
-
-  $("#modal-notification")
-    .modal({
-      show: true,
-    })
-    .on("shown.bs.modal", function (e) {
-      $("#modal-notification")
-        .parent()
-        .append('<input type="hidden" value="' + id + '" name="id" />');
-
-      if (route) {
-        $("#modal-notification").parent().attr("action", route);
-      } else {
-        $("#modal-notification")
-          .parent()
-          .attr("action", oldUrlAction + "/" + id);
-      }
-
-      if (model) {
-        $("#modal-notification")
-          .parent()
-          .append('<input type="hidden" value="' + model + '" name="model" />');
-      }
-
-      var params = getParamsFromUrl();
-
-      if (params.has("page")) {
-        $("#modal-notification")
-          .parent()
-          .append(
-            '<input type="hidden" value="' +
-              params.get("page") +
-              '" name="page" />'
-          );
-      }
-    })
-    .on("hidden.bs.modal", function (e) {
-      $("#modal-notification").parent().attr("action", oldUrlAction);
-    });
-}
-
-function getParamsFromUrl() {
-  return new Map(
-    location.search
-      .slice(1)
-      .split("&")
-      .map((kv) => kv.split("="))
-  );
-}
-
 function changeMenu() {
-  $.ajax({
-    method: "post",
-    url: $("body").data("base-url") + "/settings/change-menu",
-    data: {
-      _token: $('input[name="_token"]').val(),
-    }
-  });
+  $.post($("body").data("menu-url"));
 }
 
 function uploadImage(form) {

@@ -448,6 +448,42 @@ class DashboardRolesTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_delete_dialog_uses_route_bound_targets_and_only_submits_csrf_and_method(): void
+    {
+        URL::forceRootUrl('http://gateway.test/admin');
+        $admin = $this->account(0);
+        $member = $this->account(2);
+        $picture = File::create(['name' => 'picture', 'size' => 1, 'extension' => 'png',
+            'path' => '/', 'type' => 'image/png', 'highlight' => 1]);
+        $admin->files()->attach($picture);
+        $this->actingAs($admin)->post('http://internal.test/dashboard/naans', ['naan' => '12345', 'organization_name' => 'Example'])
+            ->assertRedirect();
+        $naan = Naan::firstOrFail();
+
+        foreach ([
+            'users' => [route('users.destroy', $member), 'user ' . $member->email],
+            'naans' => [route('naans.destroy', $naan), 'NAAN 12345'],
+            'settings' => [route('image.destroy', $picture), 'your profile picture'],
+        ] as $page => [$url, $label]) {
+            $response = $this->get('http://internal.test/dashboard/' . $page)->assertOk();
+            $document = new \DOMDocument();
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $html = new \DOMXPath($document);
+            $button = $html->query("//button[@data-target='#confirm-delete' and @data-delete-url='$url']");
+            $this->assertCount(1, $button);
+            $this->assertSame($label, $button[0]->getAttribute('data-delete-label'));
+            $forms = $html->query("//div[@id='confirm-delete']//form");
+            $this->assertCount(1, $forms);
+            $this->assertFalse($forms[0]->hasAttribute('action'));
+            $this->assertCount(1, $html->query(".//button[@type='submit' and @disabled]", $forms[0]));
+            $this->assertCount(2, $html->query('.//input', $forms[0]));
+            $this->assertSame(session()->token(), $html->evaluate("string(.//input[@name='_token']/@value)", $forms[0]));
+            $this->assertSame('DELETE', $html->evaluate("string(.//input[@name='_method']/@value)", $forms[0]));
+        }
+
+        $this->actingAs($member)->get('http://internal.test/dashboard/naans')->assertOk()->assertDontSee('data-delete-url', false);
+    }
+
     public function test_operator_can_maintain_local_naans_but_cannot_delete_them(): void
     {
         $data = ['naan' => '12345', 'organization_name' => 'Example'];

@@ -1,5 +1,4 @@
 <?php
-use App\Http\Controllers\SiteController;
 use App\Http\Controllers\Dashboard\HomeController;
 use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\MasterWalletController;
@@ -27,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::group(['middleware' => ['https.protocol']], function () {
     Route::redirect('/', '/login')->name('site.index');
-    Route::get('/documentation', [SiteController::class, 'documentation'])->name('site.documentation');
+    Route::view('/documentation', 'lanpage.documentation')->name('site.documentation');
 
     Route::group(['middleware' => ['auth'], 'namespace' => 'Dashboard', 'prefix' => 'dashboard'], function () {
         Route::middleware('can:administer-dashboard')->group(function () {

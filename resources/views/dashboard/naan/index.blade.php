@@ -65,13 +65,12 @@
                                                 <i class="fas fa-edit"></i> Edit
                                             </a>
                                             @can('administer-dashboard')
-                                                <form action="{{ route('naans.destroy', $naan->id) }}" method="POST" style="display:inline-block;" onsubmit="return confirm('Are you sure you want to delete this NAAN?');">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                        <i class="fas fa-trash"></i> Delete
-                                                    </button>
-                                                </form>
+                                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                                    data-toggle="modal" data-target="#confirm-delete"
+                                                    data-delete-url="{{ route('naans.destroy', $naan) }}"
+                                                    data-delete-label="NAAN {{ $naan->naan }}">
+                                                    <i class="fas fa-trash"></i> Delete
+                                                </button>
                                             @endcan
                                         </td>
                                     @endcan
@@ -90,4 +89,7 @@
         </div>
     </div>
 </div>
+@can('administer-dashboard')
+    @include('dashboard.partials.confirm-delete')
+@endcan
 @stop

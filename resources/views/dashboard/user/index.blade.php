@@ -43,7 +43,12 @@
                                 <td>{{ $user->last_login_at }}</td>
                                 <td>
                                     <a href="{{ route('users.edit', $user->id) }}" alt="Edit" title="Edit" class="btn btn-primary btn-sm"><i class="fa fa-pencil-alt"></i></a>
-                                    <button alt="Delete" title="Delete" class="btn btn-danger btn-sm" onclick="confirmDelete({{ $user->id }}, '{{ route('users.destroy', ['user' => $user->id]) }}')"><i class="fa fa-trash"></i></button>
+                                    <button type="button" class="btn btn-danger btn-sm" aria-label="Delete user"
+                                        data-toggle="modal" data-target="#confirm-delete"
+                                        data-delete-url="{{ route('users.destroy', $user) }}"
+                                        data-delete-label="user {{ $user->email }}">
+                                        <i class="fa fa-trash" aria-hidden="true"></i>
+                                    </button>
                                 </td>
                             </tr>
                         @empty
@@ -57,4 +62,5 @@
               {{ ($users != null)? $users->links(): null }}
         </div>
     </div>
+    @include('dashboard.partials.confirm-delete')
 @stop

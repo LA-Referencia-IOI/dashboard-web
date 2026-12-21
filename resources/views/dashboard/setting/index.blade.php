@@ -28,23 +28,26 @@
                     </ul>
                     {{ Form::model($user, ['route' => ['image.upload', $user->id], 'method' => 'PUT', 'enctype' => 'multipart/form-data', 'id' => 'frmUploadImage']) }}
                     {{ Form::hidden('highlight', 1) }}
+                    @php($pictureId = $user->getIdFromProfilePicture())
                     <div class="custom-file">
                         <input type="file" style="display: none" class="custom-file-input"
                             onchange="uploadImage('#frmUploadImage')" name="file" id="fileUser"
                             accept="image/x-png,image/jpeg">
                         <div class="row">
-                            <div class="{{ $user->getIdFromProfilePicture() ? 'col-md-9' : 'col-md-12' }}">
+                            <div class="{{ $pictureId ? 'col-md-9' : 'col-md-12' }}">
                                 <label class="btn btn-custom btn-block" for="fileUser" data-toggle="tooltip"
                                     data-placement="left" title="Recommended size: 800 × 800 pixels">Choose profile picture</label>
                             </div>
-                            <div class="col-md-3">
-                                @if ($user->getIdFromProfilePicture())
-                                    <label class="btn btn-danger btn-block" data-toggle="tooltip" data-placement="right"
-                                        title="Delete profile picture"
-                                        onclick="confirmDelete({{ $user->id }}, '{{ route('image.destroy', ['file' => $user->getIdFromProfilePicture()]) }}', 'User')"><i
-                                            class="fa fa-trash"></i></label>
-                                @endif
-                            </div>
+                            @if ($pictureId)
+                                <div class="col-md-3">
+                                    <button type="button" class="btn btn-danger btn-block" aria-label="Delete profile picture"
+                                        data-toggle="modal" data-target="#confirm-delete"
+                                        data-delete-url="{{ route('image.destroy', $pictureId) }}"
+                                        data-delete-label="your profile picture">
+                                        <i class="fa fa-trash" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            @endif
                         </div>
                     </div>
                     {{ Form::close() }}
@@ -84,4 +87,7 @@
             </div>
         </div>
     </div>
+    @if ($pictureId)
+        @include('dashboard.partials.confirm-delete')
+    @endif
 @stop

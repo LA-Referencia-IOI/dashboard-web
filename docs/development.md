@@ -81,7 +81,8 @@ php artisan config:clear
 php artisan test
 ```
 
-Run the ARK and worker view tests with Node 18 or later. The PHP integration check
+Run the shared Dashboard script, ARK and worker view tests with Node 18 or later.
+The PHP integration check
 uses two local CLI processes, a temporary file cache and a simulated 12-second
 Minter request. It requires the uncached testing configuration above.
 

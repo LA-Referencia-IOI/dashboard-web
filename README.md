@@ -82,8 +82,8 @@ derived from the inventory graph; local-ha example values shown):
 
 ### Published ARKs
 
-Select **See ARKs** on the home page to inspect up to five recent publication
-events. The owner, target and L1 CID come from the creation event. Select
+Open **Operations → Published ARKs** or **See ARKs** on Home to inspect
+up to five recent publication events. The owner, target and L1 CID come from the creation event. Select
 **Original L2** to view the deposited metadata referenced by the current
 on-chain record. It can differ from the document at creation.
 
@@ -94,8 +94,8 @@ institution forms remain in MySQL and are excluded from these results.
 
 ### Liveness and status hub
 
-The navigation menu links the **dARK Liveness** page (route
-`dashboard/tests/api-health`), which:
+Open **Operations → Workers** for worker status. For service checks, open
+**Operations → dARK Liveness** at `dashboard/tests/api-health`. This page
 
 - runs live checks against the platform endpoints configured through
   `BLOCK_NUMBER`, `LIVENESS`, `ADMIN_API_BASE_URL`, `MINTER_BASE_URL`,
@@ -104,8 +104,8 @@ The navigation menu links the **dARK Liveness** page (route
   with service URLs visible to Administrator and Operator,
 - shows observability links — **Grafana** and **Prometheus** (administrators
   and operators) and **Block Explorer** (all profiles) — taken from `GRAFANA_URL`,
-  `PROMETHEUS_URL` and `BLOCK_EXPLORER_URL`; a link without a configured URL
-  renders a disabled "Not configured" button.
+  `PROMETHEUS_URL` and `BLOCK_EXPLORER_URL`. Missing URLs appear as disabled
+  "Not configured" buttons.
 
 Liveness is read-only for every profile. Change the managed service URLs
 through the inventory and dark-deployer. The Dashboard does not edit `.env`.

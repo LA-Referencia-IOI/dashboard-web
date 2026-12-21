@@ -46,9 +46,6 @@
         @endif
     @endif
 
-    {{ Html::style('plugins/icheck-material-1.0.0/assets/css/icheck-material.min.css') }}
-    {{ Html::style('plugins/bootstrap-datepicker/dist/css/bootstrap-datepicker.min.css') }}
-    {{ Html::style('plugins/bootstrap-wysihtml5/bootstrap3-wysihtml5.min.css') }}
     {{ Html::style('assets/css/custom.css?v=iaecf6dc-ba7d-1269-ab07-d9fda4a111bz-2') }}
 
     {{-- Custom Stylesheets (post AdminLTE) --}}
@@ -79,7 +76,7 @@
 
 </head>
 
-<body data-base-url="{{ url('/dashboard') }}"
+<body data-menu-url="{{ route('settings.changeMenu') }}"
     class="@yield('classes_body') {{ Auth::check() ? (Auth::user()->settings(\App\Enums\SettingType::CollapseSidebar) ? ' sidebar-collapse ' : '') : null }}"
     @yield('body_data')>
 
@@ -109,13 +106,10 @@
         @endif
     @endif
 
-    <script src="{{ asset('plugins/bootstrap-datepicker/dist/js/bootstrap-datepicker.min.js') }}"></script>
-    <script src="{{ asset('plugins/bootstrap-wysihtml5/bootstrap3-wysihtml5.all.min.js') }}"></script>
     <script src="{{ asset('plugins/are-you-sure/jquery.are-you-sure.js?v=a87b8160-5be0-418e-b4b2-140d8a13def1') }}">
     </script>
-    <script src="{{ asset('plugins/jquery-mask/jquery.mask.min.js') }}"></script>
     <script src="//cdn.jsdelivr.net/npm/gasparesganga-jquery-loading-overlay@2.1.6/dist/loadingoverlay.min.js"></script>
-    <script src="{{ asset('assets/js/dashboard.js?v=2') }}"></script>
+    <script src="{{ asset('assets/js/dashboard.js?v=3') }}"></script>
 
     {{-- Custom Scripts --}}
     @yield('adminlte_js')

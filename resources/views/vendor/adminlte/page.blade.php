@@ -44,44 +44,6 @@
         @endif
 
     </div>
-    {{ Form::open(['method' => 'DELETE']) }}
-    <div class="modal fade" id="modal-notification" tabindex="-1" role="dialog" aria-labelledby="modal-notification"
-        aria-hidden="true">
-        <div class="modal-dialog modal-center modal-notification modal-dialog-centered modal-" role="document">
-            <div class="modal-content bg-gradient-danger">
-                <div class="modal-body">
-                    <div class="py-3 text-center">
-                        <i class="fa fa-bell fa-3x"></i>
-                        <h4 class="heading mt-4">Delete this item?</h4>
-                        <p>This action cannot be undone.</p>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-danger">Delete</button>
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    {{ Form::close() }}
-
-    <div class="modal fade" id="modal-alert" tabindex="-1" role="dialog" aria-labelledby="modal-alert"
-        aria-hidden="true">
-        <div class="modal-dialog modal-center modal-notification modal-dialog-centered modal-" role="document">
-            <div class="modal-content bg-gradient-danger">
-                <div class="modal-body">
-                    <div class="py-3 text-center">
-                        <i class="fa fa-bell fa-3x"></i>
-                        <h4 class="heading mt-4 title"></h4>
-                        <p class="message font-18"></p>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default btn-name" data-dismiss="modal"></button>
-                </div>
-            </div>
-        </div>
-    </div>
 @stop
 
 @section('adminlte_js')

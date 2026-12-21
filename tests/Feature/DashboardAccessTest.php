@@ -163,13 +163,37 @@ class DashboardAccessTest extends TestCase
             ->assertOk()->assertViewHas('blockNumber', 'Unavailable');
     }
 
+    public function test_documentation_and_sign_in_are_available_behind_the_gateway(): void
+    {
+        URL::forceRootUrl('http://gateway.test/admin');
+        Http::fake();
+        $this->get('http://internal.test/documentation')->assertOk()->assertSeeText('dARK Documentation')
+            ->assertSee('http://gateway.test/admin/frontEnd/images/ark-type.png', false);
+        $this->assertFileExists(public_path('frontEnd/images/ark-type.png'));
+        $this->get('http://internal.test/login')->assertOk()->assertSee('http://gateway.test/admin/assets/js/dashboard.js', false)
+            ->assertDontSee('bootstrap-datepicker')->assertDontSee('bootstrap-wysihtml5')
+            ->assertDontSee('jquery-mask')->assertDontSee('icheck-material');
+        Http::assertNothingSent();
+    }
+
+    public function test_sidebar_preference_can_be_toggled_and_restored(): void
+    {
+        $user = $this->administrator();
+        $this->actingAs($user)->get('/dashboard/settings')->assertOk()
+            ->assertSee('data-menu-url="' . route('settings.changeMenu') . '"', false);
+        $this->post('/dashboard/settings/change-menu')->assertOk();
+        $this->assertTrue((bool) $user->settings(\App\Enums\SettingType::CollapseSidebar));
+        $this->post('/dashboard/settings/change-menu')->assertOk();
+        $this->assertFalse((bool) $user->settings(\App\Enums\SettingType::CollapseSidebar));
+    }
+
     public function test_profile_and_user_pages_have_english_labels(): void
     {
         $user = $this->administrator();
         $this->actingAs($user);
         $this->get('/dashboard/settings')->assertOk()
             ->assertSeeText('Last sign-in')->assertSeeText('Never')
-            ->assertSeeText('Choose profile picture')->assertSeeText('Delete this item?')
+            ->assertSeeText('Choose profile picture')->assertDontSee('data-delete-url', false)
             ->assertDontSee('pt-BR');
         $this->get('/dashboard/user/edit/' . $user->id)->assertOk()
             ->assertSeeText('Confirm password')->assertSeeText('Basic information');
