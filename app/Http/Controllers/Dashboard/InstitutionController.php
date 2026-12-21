@@ -39,7 +39,7 @@ class InstitutionController extends Controller
 
     public function store(InstitutionRequest $request)
     {
-        $institution = Institution::create($request->all());
+        $institution = Institution::create($request->validated());
 
         if ($institution) {
             return redirect()
@@ -58,7 +58,7 @@ class InstitutionController extends Controller
 
     public function update(InstitutionRequest $request, Institution $institution)
     {
-        $institution->fill($request->all())->save();
+        $institution->fill($request->validated())->save();
 
         return redirect()
             ->route('authorities.show', $institution->authority_id)

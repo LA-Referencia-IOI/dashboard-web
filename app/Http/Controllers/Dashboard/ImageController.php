@@ -6,8 +6,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Repositories\ImageRepository;
 use App\Models\File;
-use Illuminate\Support\Facades\Auth;
-use Storage;
+use Illuminate\Support\Facades\Storage;
 
 class ImageController extends Controller
 {
@@ -18,56 +17,20 @@ class ImageController extends Controller
         $this->imageRep = $image;
     }
 
-    public function upload(Request $request)
+    public function upload(Request $request, $id)
     {
-        if (Auth::user()->id != $request['userId']) {
-            return redirect()
-                ->back()
-                ->with(['message' => 'You do not have permission to change this picture.', 'code' => 'danger']);
-        }
-
+        abort_unless((string) $request->user()->id === $id, 403);
         $image = $this->imageRep->saveOrUpdate($request);
 
-        if ($image['status']) {
-            return redirect()
-                ->back()
-                ->with(['message' => $image['message'], 'code' => $image['code']]);
-        } else {
-            return redirect()
-                ->back()
-                ->with(['message' => $image['message'], 'code' => $image['code']]);
-        }
+        return redirect()->back()->with(['message' => $image['message'], 'code' => $image['code']]);
     }
 
     public function destroy(File $file, Request $request)
     {
-        $class = 'App\\Models\\' . $request['model'];
-        $model = new $class();
-        $objClass = $model::find($request['id']);
-
-        if (
-            !$objClass
-                ->files()
-                ->where('files.id', '=', $file->id)
-                ->first()
-        ) {
-            return redirect()
-                ->back()
-                ->with(['message' => 'You do not have permission to delete this picture.', 'code' => 'danger']);
-        }
-
+        abort_unless($request->user()->files()->whereKey($file->id)->exists(), 403);
         $file->delete();
+        Storage::delete($file->path . $file->name);
 
-        if ($file) {
-            Storage::delete($file->path . $file->name);
-
-            return redirect()
-                ->back()
-                ->with(['message' => 'Profile picture deleted.', 'code' => 'success']);
-        } else {
-            return redirect()
-                ->back()
-                ->with(['message' => 'Could not delete the picture. Please try again.', 'code' => 'danger']);
-        }
+        return redirect()->back()->with(['message' => 'Profile picture deleted.', 'code' => 'success']);
     }
 }

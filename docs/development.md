@@ -84,6 +84,31 @@ php artisan test
 The unit/feature suite is distinct from the Dashboard's live platform-test page,
 which calls upstream services and can create on-chain and Minter test records.
 
+### Concurrent administrator changes on MySQL
+
+Run [the standalone concurrency test](../tests/Integration/admin-concurrency.php)
+from the component root, separately from PHPUnit. Use a disposable MySQL 8.0.46
+instance with InnoDB and Performance Schema enabled, an empty database named
+`dashboard_roles_test` and an uncached testing checkout. The local test user
+needs access to that database and read access to
+`performance_schema.data_lock_waits`. PHP needs PDO MySQL and `proc_open`.
+Set `DB_USERNAME` and `DB_PASSWORD` in the lab environment. Leave
+`DB_SOCKET` and `DATABASE_URL` unset.
+
+```bash
+export APP_ENV=testing APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=dashboard_roles_test
+export CACHE_DRIVER=array SESSION_DRIVER=array QUEUE_CONNECTION=sync
+php tests/Integration/admin-concurrency.php
+```
+
+The test creates the real users table and refuses to reuse it. Discard the
+test database after each run. Two PHP processes use separate MySQL connections
+and submit requests through Laravel's HTTP kernel with synthetic signed-in users.
+A coordinator holds both rows until InnoDB reports two distinct waiting threads.
+A timeout, unexpected redirect, missing wait, incorrect account state or missing
+403 fails the test. Expect four result lines and a final `PASS` line.
+
 ## Deliver a change
 
 Commit in this repository, update the Dashboard source pin in the lab inventory,

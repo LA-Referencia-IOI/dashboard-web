@@ -83,31 +83,31 @@ derived from the inventory graph; local-ha example values shown):
 
 ### Liveness and status hub
 
-The administrator menu links the **dARK Liveness** page (route
+The navigation menu links the **dARK Liveness** page (route
 `dashboard/tests/api-health`), which:
 
 - runs live checks against the platform endpoints configured through
   `BLOCK_NUMBER`, `LIVENESS`, `ADMIN_API_BASE_URL`, `MINTER_BASE_URL`,
   `RESOLVER_BASE_URL`, `STORE_API_BASE_URL`, `IPFS_API_BASE_URL` and
   `IPFS_CLUSTER_API_URL`, showing status, HTTP code and latency per endpoint,
-  with an editable URL per row;
+  with URL editing restricted to administrators,
 - shows observability links — **Grafana** and **Prometheus** (administrators
-  only) and **Block Explorer** (all profiles) — taken from `GRAFANA_URL`,
+  and operators) and **Block Explorer** (all profiles) — taken from `GRAFANA_URL`,
   `PROMETHEUS_URL` and `BLOCK_EXPLORER_URL`; a link without a configured URL
   renders a disabled "Not configured" button.
 
 ### Authentication and exposure
 
-The Dashboard uses English. Self-registration is disabled. Use **Users → New User**
-to create accounts. Review the [profile matrix and open findings](docs/dashboard-review.md)
-before granting access. All three profiles can currently manage users.
+The Dashboard uses English. Self-registration is disabled. Administrators
+create accounts under **Users → New User**. New users default to Viewer.
+Review the [global profiles and rollout checks](docs/dashboard-review.md)
+before assigning Operator or Administrator.
 
-The `dashboard/*` route group uses Laravel's `auth` middleware. User profiles
-control parts of the interface, but hiding a menu item does not itself enforce a
-server-side permission. For example, `AuthorityRequest::authorize()` returns
-true for an authenticated user and the authority route group has no separate
-role middleware. Restrict access to trusted users and enforce any additional
-role policy at a verified server-side boundary.
+Laravel enforces permissions on each Dashboard route. Operators can manage
+local institutions and NAANs, inspect failures and export records. Only
+administrators can create authorities, authorize NAANs on chain, manage users,
+change keys, transfer funds or PIDs, or run the integration test. The roles
+apply across the deployment. They do not limit visibility to one institution.
 
 The Admin API's optional mTLS gate defaults to disabled. The Dashboard's
 `AdminAuthorityApi` makes ordinary HTTP requests to its configured base URL and
@@ -124,8 +124,8 @@ Created by the migrations/seeders run by `dashboard-migrate` (password
 | Profile       | Email                        |
 | ------------- | ---------------------------- |
 | Administrator | `admin@darkpid.com`          |
-| Institution   | `instituition@darkpid.com`   |
-| User          | `user@darkpid.com`           |
+| Viewer (legacy) | `instituition@darkpid.com`   |
+| Viewer        | `user@darkpid.com`           |
 
 ### Legacy installer
 

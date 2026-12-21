@@ -46,7 +46,9 @@ local entity relationships.
 ## Authentication and external calls
 
 The Dashboard uses Laravel's session guard. Public self-registration is
-disabled. Authenticated users can still reach user management. Review the
+disabled. Only administrators can manage users. Each authenticated Dashboard
+route uses one of three Laravel gates defined in the Auth service provider.
+Menus and forms use those same gates. Review the
 [current profile matrix](dashboard-review.md) before granting access.
 The seeded example accounts must be changed or disabled before exposure.
 

@@ -51,7 +51,9 @@
             <div class="icon">
                 <i class="fas fa-fw fa-spinner"></i>
             </div>
-            <a href="{{route('blockchains.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
+            @can('administer-dashboard')
+                <a href="{{route('blockchains.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
+            @endcan
             </div>
         </div>
         <div class="col-2">
@@ -87,7 +89,9 @@
             <div class="icon">
                 <i class="fas fa-fw  fa-wrench"></i>
             </div>
-            <a href="{{route('workers.errors')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
+            @can('operate-dashboard')
+                <a href="{{route('workers.errors')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
+            @endcan
             </div>
         </div>
     </div>

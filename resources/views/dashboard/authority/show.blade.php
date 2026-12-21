@@ -65,21 +65,26 @@
                     <dt>Created</dt><dd>{{ $authority->created_at->format('d/m/Y H:i') }}</dd></dl>
                 </div>
             </div>
-            <a href="{{ route('authorities.edit', $authority->id) }}" class="btn btn-outline-primary btn-sm">Edit details</a>
-            @if (!$authority->wallet_address && $authority->status === 'pending')
-                <div class="alert alert-warning">Registration is pending. Complete registration to enable operations.</div>
-                <form action="{{ route('authorities.register', $authority->id) }}" method="POST">
-                    @csrf
-                    <button type="submit" class="btn btn-info">Complete registration</button>
-                </form>
-            @endif
+            @can('administer-dashboard')
+                <a href="{{ route('authorities.edit', $authority->id) }}" class="btn btn-outline-primary btn-sm">Edit details</a>
+                @if (!$authority->wallet_address && $authority->status === 'pending')
+                    <div class="alert alert-warning">Registration is pending. Complete registration to enable operations.</div>
+                    <form action="{{ route('authorities.register', $authority->id) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="btn btn-info">Complete registration</button>
+                    </form>
+                @endif
+            @endcan
         </div>
     </section>
 
+    @can('operate-dashboard')
+        <a href="{{ route('institutions.create', ['authority_id' => $authority->id]) }}" class="btn btn-outline-primary btn-sm mb-3">New institution</a>
+    @endcan
     <section id="authority-permissions" class="authority-panel">
                 <div class="authority-panel-heading">
                 <span class="authority-section-icon" aria-hidden="true"><i class="fas fa-hashtag"></i></span>
-                <div><h2>NAAN permissions</h2><p>Manage the registered namespaces this authority can operate.</p></div>
+                <div><h2>NAAN permissions</h2><p>Registered namespaces this authority can operate.</p></div>
             </div>
                 <div class="authority-panel-body">
                     <div class="authority-subheading">Authorized NAANs</div>
@@ -92,9 +97,11 @@
                     </div>
                     <i class="fas fa-spinner fa-spin text-muted" id="naanSpinner" style="display:none;"></i>
                 </div>
-                <div class="authority-panel-footer">
-                    <a href="{{ route('authorities.addNaans', $authority->id) }}" class="btn btn-outline-primary btn-sm">Add NAANs</a>
-                </div>
+                @can('administer-dashboard')
+                    <div class="authority-panel-footer">
+                        <a href="{{ route('authorities.addNaans', $authority->id) }}" class="btn btn-outline-primary btn-sm">Add NAANs</a>
+                    </div>
+                @endcan
             </section>
     <section id="authority-balance" class="authority-panel">
         <div class="authority-panel-heading">
@@ -107,25 +114,27 @@
                 <p id="walletBalance">{{ $authority->balance ?? '0' }} dark</p>
                 <i class="fas fa-spinner fa-spin text-muted" id="walletSpinner" style="display:none;"></i>
                 <div class="authority-subheading">Wallet address</div><p class="small"> <code id="walletAddress" style="overflow-wrap:anywhere">{{ $authority->wallet_address ?? 'Loading...' }}</code></p>
-                <p class="small text-muted">Funds are transferred from the master wallet to this authority.</p>
-                @if($authority->isRegistered())
-                    <details class="authority-editor" @if($errors->has('amount')) open @endif>
-                        <summary class="btn btn-outline-primary btn-sm">Add funds</summary>
-                        <form action="{{ route('authorities.fund', $authority->id) }}" method="POST" id="authority-fund-form">
-                            @csrf
-                            <p class="small">Recipient: <strong>{{ $authority->name }}</strong></p>
-                            <div class="form-group">
-                                <label for="fund-amount">Amount (dark)</label>
-                                <input id="fund-amount" name="amount" type="number" step="0.0001" min="0.0001" required
-                                    value="{{ old('amount') }}" placeholder="0.05"
-                                    class="form-control @error('amount') is-invalid @enderror">
-                                @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                            </div>
-                            <p class="small text-muted">Confirming transfers this amount from the master wallet.</p>
-                            <button type="submit" class="btn btn-primary">Confirm transfer</button>
-                        </form>
-                    </details>
-                @endif
+                @can('administer-dashboard')
+                    <p class="small text-muted">Funds are transferred from the master wallet to this authority.</p>
+                    @if($authority->isRegistered())
+                        <details class="authority-editor" @if($errors->has('amount')) open @endif>
+                            <summary class="btn btn-outline-primary btn-sm">Add funds</summary>
+                            <form action="{{ route('authorities.fund', $authority->id) }}" method="POST" id="authority-fund-form">
+                                @csrf
+                                <p class="small">Recipient: <strong>{{ $authority->name }}</strong></p>
+                                <div class="form-group">
+                                    <label for="fund-amount">Amount (dark)</label>
+                                    <input id="fund-amount" name="amount" type="number" step="0.0001" min="0.0001" required
+                                        value="{{ old('amount') }}" placeholder="0.05"
+                                        class="form-control @error('amount') is-invalid @enderror">
+                                    @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                </div>
+                                <p class="small text-muted">Confirming transfers this amount from the master wallet.</p>
+                                <button type="submit" class="btn btn-primary">Confirm transfer</button>
+                            </form>
+                        </details>
+                    @endif
+                @endcan
                 @if($authority->isRegistered())
                     <div class="border-top pt-3 mt-3">
                         <div class="authority-subheading">Balance history</div>
@@ -135,14 +144,16 @@
                     </div>
                 @endif
             @else
-                <p class="text-muted">Complete registration to create the authority wallet.</p>
+                <p class="text-muted">The authority wallet has not been created yet.</p>
             @endif
         </div>
     </section>
-    <section id="authority-minter">
-        @include('dashboard.authority.partials.client-key')
-    </section>
-    @include('dashboard.authority.partials.lifecycle')
+    @can('administer-dashboard')
+        <section id="authority-minter">
+            @include('dashboard.authority.partials.client-key')
+        </section>
+        @include('dashboard.authority.partials.lifecycle')
+    @endcan
 </div>
 @stop
 

@@ -20,11 +20,13 @@
     <div class="authority-panel">
         <div class="authority-panel-heading">
             <span class="authority-section-icon" aria-hidden="true"><i class="fas fa-building"></i></span>
-            <div><h2>Registered authorities <span class="badge badge-light ml-2">{{ $total }}</span></h2><p>Open an authority to manage its permissions, public key and balance.</p></div>
+            <div><h2>Registered authorities <span class="badge badge-light ml-2">{{ $total }}</span></h2><p>View authority details, permissions and balances.</p></div>
         </div>
-        <div class="authority-panel-body">
-            <a href="{{ route('authorities.create') }}" class="btn btn-primary"><i class="fas fa-plus mr-1"></i> New authority</a>
-        </div>
+        @can('administer-dashboard')
+            <div class="authority-panel-body">
+                <a href="{{ route('authorities.create') }}" class="btn btn-primary"><i class="fas fa-plus mr-1"></i> New authority</a>
+            </div>
+        @endcan
             <div class="table-responsive">
                 <table class="table table-hover">
                     <thead class="thead-light">
@@ -58,14 +60,16 @@
                                 </td>
                                 <td>{!! $authority->getStatusBadge() !!}</td>
                                 <td>
-                                    <a href="{{ route('authorities.show', $authority->id) }}" class="btn btn-outline-primary btn-sm">Edit</a>
+                                    <a href="{{ route('authorities.show', $authority->id) }}" class="btn btn-outline-primary btn-sm">View</a>
                                 </td>
                             </tr>
                         @empty
                             <tr>
                                 <td colspan="6" class="text-center text-muted py-4">
                                     No authorities registered yet.
-                                    <a href="{{ route('authorities.create') }}">Create the first one</a>.
+                                    @can('administer-dashboard')
+                                        <a href="{{ route('authorities.create') }}">Create the first one</a>.
+                                    @endcan
                                 </td>
                             </tr>
                         @endforelse

@@ -27,8 +27,6 @@
                         </li>
                     </ul>
                     {{ Form::model(Auth::user(), ['route' => ['image.upload', Auth::user()->id], 'method' => 'PUT', 'enctype' => 'multipart/form-data', 'id' => 'frmUploadImage']) }}
-                    {{ Form::hidden('model', 'User') }}
-                    {{ Form::hidden('userId', Auth::user()->id) }}
                     {{ Form::hidden('highlight', 1) }}
                     <div class="custom-file">
                         <input type="file" style="display: none" class="custom-file-input"

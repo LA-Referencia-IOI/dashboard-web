@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers\Dashboard;
 
-use Illuminate\Http\Request;
+use App\Enums\UserType;
 use App\Http\Controllers\Controller;
-use App\Models\User;
-
 use App\Http\Requests\Dashboard\UserRequest;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
     private $viewPath = 'dashboard.user.';
+
     public function index(Request $request)
     {
         $total = User::count();
@@ -19,11 +21,12 @@ class UserController extends Controller
             $users = User::where('name', 'LIKE', '%' . $s . '%')
                 ->orderBy('name')
                 ->paginate(config('pagination.default'));
-        }else{
+        } else {
             $users = User::orderBy('name')->paginate(config('pagination.default'));
         }
         return view($this->viewPath . 'index', compact('users', 'total', 's'));
     }
+
     public function create()
     {
         return view($this->viewPath . 'create');
@@ -31,19 +34,10 @@ class UserController extends Controller
 
     public function store(UserRequest $request)
     {
-        $request['password'] = bcrypt($request['password']);
+        User::create($request->attributesToSave());
 
-        $user = User::create($request->all());
-
-        if ($user) {
-            return redirect()
-                ->route('users.index')
-                ->with(['message' => 'User created.', 'code' => 'success']);
-        } else {
-            return redirect()
-                ->route('users.create')
-                ->with(['message' => 'Could not create the user. Please try again.', 'code' => 'danger']);
-        }
+        return redirect()->route('users.index')
+            ->with(['message' => 'User created.', 'code' => 'success']);
     }
 
     public function edit(User $user)
@@ -53,44 +47,36 @@ class UserController extends Controller
 
     public function update(UserRequest $request, User $user)
     {
-        $data = [];
+        $data = $request->attributesToSave();
+        DB::transaction(function () use ($user, $data) {
+            if ((int) $data['profile'] !== UserType::Administrator) {
+                $this->guardLastAdministrator($user);
+            }
+            $user->update($data);
+        });
 
-        $data = $request->all();
-
-        if (!empty($request['password'])) {
-            $request['password'] = bcrypt($request['password']);
-            $data = $request->all();
-        } else {
-            $data = $request->except(['password', 'password_confirmation']);
-        }
-
-        $user->fill($data)->update();
-
-        if ($user) {
-            return redirect()
-                ->route('users.index')
-                ->with(['message' => 'Changes saved.', 'code' => 'success']);
-        } else {
-            return redirect()
-                ->route('users.create')
-                ->with(['message' => 'Could not save your changes. Please try again.', 'code' => 'danger']);
-        }
+        return redirect()->route('users.index')
+            ->with(['message' => 'Changes saved.', 'code' => 'success']);
     }
 
     public function destroy(User $user)
     {
+        DB::transaction(function () use ($user) {
+            $this->guardLastAdministrator($user);
+            $user->delete();
+        });
 
-        $user->delete();
-
-        if ($user) {
-            return redirect()
-                ->route('users.index')
-                ->with(['message' => 'User deleted.', 'code' => 'success']);
-        } else {
-            return redirect()
-                ->route('users.index')
-                ->with(['message' => 'Could not delete the user. Please try again.', 'code' => 'danger']);
-        }
+        return redirect()->route('users.index')
+            ->with(['message' => 'User deleted.', 'code' => 'success']);
     }
 
+    private function guardLastAdministrator(User $user): void
+    {
+        // Serialize concurrent removals so two requests cannot remove both admins.
+        $admins = User::where('profile', UserType::Administrator)
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+
+        abort_if($admins->count() === 1 && $admins->contains($user->id), 403,
+            'At least one administrator must remain.');
+    }
 }

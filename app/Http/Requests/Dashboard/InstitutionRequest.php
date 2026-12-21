@@ -26,12 +26,22 @@ class InstitutionRequest extends FormRequest
 
         $rules = [
             'name' => 'required|max:255',
+            'phone' => 'nullable|string|max:255',
+            'address' => 'nullable|string|max:255',
+            'country' => 'nullable|string|max:255',
+            'city' => 'nullable|string|max:255',
+            'state' => 'nullable|string|max:255',
             'type' => 'required|max:255',
             'latitude' => 'required|max:255',
             'longitude' => 'required|max:255',
             'responsible' => 'required|max:255',
             'email' => 'required|email|max:255',
         ];
+        // Select an existing authority at creation. Editing cannot change ownership.
+        if ($this->routeIs('institutions.store')) {
+            $rules['authority_id'] = 'required|uuid|exists:authorities,id';
+        }
+
         return $rules;
     }
 

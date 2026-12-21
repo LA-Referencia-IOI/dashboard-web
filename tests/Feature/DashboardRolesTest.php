@@ -1,0 +1,269 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Authority;
+use App\Models\File;
+use App\Models\Institution;
+use App\Models\Naan;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+class DashboardRolesTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => ':memory:',
+            'services.dark.grafana_url' => 'https://grafana.example.org',
+            'services.dark.prometheus_url' => 'https://prometheus.example.org',
+        ]);
+        $this->artisan('migrate')->assertExitCode(0);
+        Http::fake([
+            'http://admin.test/*/balance' => Http::response(['balance_eth' => '8.25', 'wallet_address' => 'example-wallet']),
+            '*' => Http::response([]),
+        ]);
+    }
+
+    private function account(int $profile): User
+    {
+        return User::create([
+            'name' => 'Test account',
+            'email' => uniqid('member') . '@example.org',
+            'profile' => $profile,
+            'password' => bcrypt('test-password'),
+        ]);
+    }
+
+    // Use persisted IDs here so renumbering an enum cannot silently grant access.
+    public function profiles(): array
+    {
+        return [
+            'administrator' => [0, true, true],
+            'operator' => [3, true, false],
+            'viewer' => [2, false, false],
+            'legacy institution' => [1, false, false],
+        ];
+    }
+
+    /** @dataProvider profiles */
+    public function test_every_route_has_the_expected_server_side_gate(int $profile, bool $operate, bool $admin): void
+    {
+        $user = $this->account($profile);
+        $read = [
+            'home.index', 'authorities.index', 'authorities.show', 'authorities.apiData',
+            'authorities.balanceHistoryData', 'institutions.index', 'naans.index',
+            'institutions.index-ark', 'arks.api.recent', 'arks.api.count', 'arks.api.metadata',
+            'settings.index', 'settings.update', 'settings.changeMenu', 'image.upload', 'image.destroy',
+            'server-resources.index', 'server-resources.apiData', 'workers.index', 'workers.apiData',
+            'tests.api_health', 'tests.check_apis',
+        ];
+        $operations = [
+            'institutions.create', 'institutions.store', 'institutions.edit', 'institutions.update',
+            'naans.create', 'naans.store', 'naans.edit', 'naans.update', 'institutions.export-ark-txt',
+            'institutions.ark-json', 'institutions.ark-json-all', 'workers.errors', 'workers.errors.apiData',
+        ];
+
+        $count = 0;
+        foreach (Route::getRoutes() as $route) {
+            if (explode('/', $route->uri())[0] !== 'dashboard') {
+                continue;
+            }
+
+            $name = $route->getName();
+            $middleware = $route->gatherMiddleware();
+            $this->assertContains('auth', $middleware, $name);
+            $gates = preg_grep('/^can:/', $middleware);
+            $this->assertCount(1, $gates, $name);
+            $allowed = $admin || in_array($name, $read, true) || ($operate && in_array($name, $operations, true));
+            $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
+            $count++;
+        }
+        $this->assertSame(87, $count);
+    }
+
+    /** @dataProvider profiles */
+    public function test_navigation_and_pages_match_the_profile(int $profile, bool $operate, bool $admin): void
+    {
+        $this->actingAs($this->account($profile));
+        $pages = ['', 'settings', 'naans', 'authorities', 'institutions', 'arks',
+            'server-resources', 'workers', 'tests/api-health'];
+        foreach ($pages as $path) {
+            $this->get('/dashboard/' . $path)->assertOk();
+        }
+        foreach (['users', 'user/create', 'authority/create', 'accounts', 'blockchains', 'blockchain/create', 'tests'] as $path) {
+            $this->get('/dashboard/' . $path)->assertStatus($admin ? 200 : 403);
+        }
+        foreach (['naan/create', 'workers/errors'] as $path) {
+            $this->get('/dashboard/' . $path)->assertStatus($operate ? 200 : 403);
+        }
+
+        $menu = $this->get('/dashboard/authorities');
+        $health = $this->get('/dashboard/tests/api-health');
+        $naan = $this->get('/dashboard/naans');
+        if ($admin) {
+            $menu->assertSeeText('New authority')->assertSeeText('Users')->assertSeeText('Server Tests');
+            $health->assertSee('edit-url-btn');
+        } else {
+            $menu->assertDontSeeText('New authority')->assertDontSeeText('Users')->assertDontSeeText('Server Tests');
+            $health->assertDontSee('edit-url-btn');
+        }
+        if ($operate) {
+            $health->assertSeeText('Grafana')->assertSeeText('Prometheus');
+            $naan->assertSeeText('New NAAN');
+        } else {
+            $health->assertDontSeeText('Grafana')->assertDontSeeText('Prometheus');
+            $naan->assertDontSeeText('New NAAN');
+        }
+    }
+
+    public function test_unrecognized_profiles_cannot_open_the_dashboard(): void
+    {
+        $this->getJson('/dashboard')->assertUnauthorized();
+        $this->actingAs($this->account(99));
+        foreach (['', '/users', '/workers/errors'] as $path) {
+            $this->getJson('/dashboard' . $path)->assertForbidden();
+        }
+    }
+
+    public function test_non_admins_cannot_modify_authorities_even_through_indirect_actions(): void
+    {
+        $authority = Authority::create(['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org']);
+        $naan = Naan::create(['naan' => '12345', 'organization_name' => 'Example']);
+        $base = '/dashboard/authority/' . $authority->id;
+        foreach ([1, 2, 3] as $profile) {
+            $this->actingAs($this->account($profile));
+            $this->get($base)->assertOk()->assertDontSeeText('Complete registration')
+                ->assertDontSeeText('Edit details')->assertDontSeeText('Add NAANs');
+            $this->postJson('/dashboard/authority/create', ['name' => 'Another'])->assertForbidden();
+            $this->postJson('/dashboard/tests/run')->assertForbidden();
+            $this->postJson('/dashboard/tests/api-health/update-url')->assertForbidden();
+            $this->postJson('/dashboard/user/create')->assertForbidden();
+            $this->getJson('/dashboard/account/transfer-funds')->assertForbidden();
+            $this->putJson($base . '/client-key')->assertForbidden();
+            foreach (['register', 'deactivate', 'sync-naans', 'authorize-naan', 'fund', 'transfer-pids'] as $action) {
+                $this->postJson($base . '/' . $action, ['naans' => [$naan->id]])->assertForbidden();
+            }
+        }
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('authorities', 1);
+        $this->assertDatabaseCount('authority_naan', 0);
+        $this->assertDatabaseCount('users', 3);
+    }
+
+    public function test_viewing_an_authority_reads_the_live_balance_without_writing_history(): void
+    {
+        config(['services.dark.admin_api_url' => 'http://admin.test']);
+        $authority = Authority::create(['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org']);
+        $url = '/dashboard/authority/' . $authority->id . '/api-data';
+        foreach ([2, 3] as $profile) {
+            $this->actingAs($this->account($profile))->getJson($url)->assertOk()
+                ->assertJson(['balance' => '8.2500 dark', 'wallet_address' => 'example-wallet']);
+            $this->assertNull($authority->fresh()->wallet_address);
+            $this->assertSame(0, $authority->balanceHistories()->count());
+        }
+        $this->actingAs($this->account(0))->getJson($url)->assertOk();
+        $this->assertSame('example-wallet', $authority->fresh()->wallet_address);
+        $this->assertSame(1, $authority->balanceHistories()->count());
+    }
+
+    public function test_health_checks_do_not_probe_wallet_creation_or_expose_urls_to_viewers(): void
+    {
+        $this->actingAs($this->account(2));
+        $response = $this->postJson('/dashboard/tests/api-health/check')->assertOk();
+        $this->assertCount(8, $response->json());
+        foreach ($response->json() as $row) {
+            $this->assertNotSame('CREATE_WALLET', $row['env']);
+            $this->assertArrayNotHasKey('url', $row);
+        }
+    }
+
+    public function test_operator_can_manage_institutions_under_existing_authorities_only(): void
+    {
+        $authority = Authority::create(['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org']);
+        $this->actingAs($this->account(3));
+        $this->get('/dashboard/authority/' . $authority->id)->assertOk()->assertSeeText('New institution');
+        $this->get('/dashboard/institution/create?authority_id=' . $authority->id)->assertOk();
+        $data = ['name' => 'Library', 'type' => '2', 'latitude' => '0', 'longitude' => '0',
+            'responsible' => 'Contact', 'email' => 'library@example.org'];
+        $this->postJson('/dashboard/institution/create', $data)->assertStatus(422);
+        $this->post('/dashboard/institution/create', $data + ['authority_id' => $authority->id])->assertRedirect();
+        $institution = Institution::firstOrFail();
+        $this->get('/dashboard/institutions')->assertOk()->assertSeeText('Library');
+        $data['name'] = 'Library updated';
+        $this->put('/dashboard/institution/' . $institution->id, $data + ['authority_id' => 'invalid'])->assertRedirect();
+        $this->assertDatabaseHas('institutions', ['name' => 'Library updated', 'authority_id' => $authority->id]);
+        $this->deleteJson('/dashboard/institution/destroy/' . $institution->id)->assertForbidden();
+        $this->assertDatabaseCount('authorities', 1);
+        Http::assertNothingSent();
+    }
+
+    public function test_operator_can_maintain_local_naans_but_cannot_delete_them(): void
+    {
+        $data = ['naan' => '12345', 'organization_name' => 'Example'];
+        $this->actingAs($this->account(3))->post('/dashboard/naans', $data)->assertRedirect();
+        $naan = Naan::firstOrFail();
+        $data['organization_name'] = 'Changed';
+        $this->put('/dashboard/naan/' . $naan->id, $data)->assertRedirect();
+        $this->deleteJson('/dashboard/naan/destroy/' . $naan->id)->assertForbidden();
+        $this->actingAs($this->account(2))->putJson('/dashboard/naan/' . $naan->id, $data)->assertForbidden();
+        $this->postJson('/dashboard/naans', $data)->assertForbidden();
+        $this->assertDatabaseHas('naans', $data);
+        Http::assertNothingSent();
+    }
+
+    /** @dataProvider profiles */
+    public function test_personal_settings_cannot_grant_privileges_or_target_other_accounts(int $profile): void
+    {
+        $member = $this->account($profile);
+        $other = $this->account(2);
+        $this->actingAs($member);
+        $this->get('/dashboard/settings')->assertOk()->assertDontSee('name="profile"', false);
+        $data = ['name' => 'Changed', 'email' => $member->email];
+        $this->putJson('/dashboard/settings/' . $other->id, $data)->assertForbidden();
+        $this->putJson('/dashboard/settings/' . $member->id, $data + ['profile' => 0])->assertForbidden();
+        $this->put('/dashboard/settings/' . $member->id, $data + ['last_login_ip' => 'invalid'])->assertRedirect();
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'name' => 'Changed',
+            'profile' => $profile, 'last_login_ip' => null]);
+        $this->assertSame('Test account', $other->fresh()->name);
+        $this->put('/dashboard/settings/' . $member->id, $data + [
+            'password' => 'new-test-password', 'password_confirmation' => 'new-test-password',
+        ])->assertRedirect();
+        $this->assertTrue(password_verify('new-test-password', $member->fresh()->password));
+
+        $file = File::create(['name' => 'picture', 'size' => 1, 'extension' => 'png', 'path' => '/', 'type' => 'image/png']);
+        $other->files()->attach($file);
+        $this->putJson('/dashboard/image/' . $other->id . '/upload', ['userId' => $member->id])->assertForbidden();
+        $this->deleteJson('/dashboard/image/destroy/' . $file->id, ['model' => 'User', 'id' => $other->id])->assertForbidden();
+        $this->assertDatabaseCount('files', 1);
+    }
+
+    public function test_administrator_assigns_profiles_without_removing_the_last_administrator(): void
+    {
+        $admin = $this->account(0);
+        $legacy = $this->account(1);
+        $this->actingAs($admin);
+        $this->get('/dashboard/user/create')->assertOk()->assertSeeTextInOrder(['Viewer', 'Operator', 'Administrator']);
+        $this->get('/dashboard/user/edit/' . $legacy->id)->assertOk()->assertSeeText('Viewer');
+        $url = '/dashboard/user/' . $admin->id;
+        $data = ['name' => 'Member', 'email' => $admin->email, 'profile' => 3];
+        $this->putJson($url, $data)->assertForbidden();
+        $this->deleteJson('/dashboard/user/destroy/' . $admin->id)->assertForbidden();
+        $this->assertSame(0, $admin->fresh()->profile);
+        $url = '/dashboard/user/' . $legacy->id;
+        $data['email'] = $legacy->email;
+        foreach ([1, -1, 4, 'admin'] as $invalid) {
+            $this->putJson($url, ['profile' => $invalid] + $data)->assertStatus(422);
+        }
+        $this->put($url, $data)->assertRedirect();
+        $this->assertSame(3, $legacy->fresh()->profile);
+        $this->put($url, ['profile' => 0] + $data)->assertRedirect();
+        $this->delete('/dashboard/user/destroy/' . $admin->id)->assertRedirect();
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame(0, $legacy->fresh()->profile);
+    }
+}

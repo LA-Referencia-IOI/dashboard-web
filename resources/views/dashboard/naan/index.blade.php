@@ -25,9 +25,11 @@
                     <span class="authority-section-icon" aria-hidden="true"><i class="fas fa-hashtag"></i></span>
                     <div><h2>Registered NAANs</h2><p>Namespaces available for assignment to authorities.</p></div>
                 </div>
-                <div class="authority-panel-body">
-                    <a href="{{ route('naans.create') }}" class="btn btn-primary"><i class="fas fa-plus mr-1"></i> New NAAN</a>
-                </div>
+                @can('operate-dashboard')
+                    <div class="authority-panel-body">
+                        <a href="{{ route('naans.create') }}" class="btn btn-primary"><i class="fas fa-plus mr-1"></i> New NAAN</a>
+                    </div>
+                @endcan
                 <!-- /.card-header -->
                 <div class="table-responsive">
                     <table class="table table-hover text-nowrap">
@@ -38,13 +40,15 @@
                                 <th>Acronym</th>
                                 <th>Contact</th>
                                 <th>Status</th>
-                                <th>Actions</th>
+                                @can('operate-dashboard')
+                                    <th>Actions</th>
+                                @endcan
                             </tr>
                         </thead>
                         <tbody>
                             @forelse ($naans as $naan)
                                 <tr>
-                                    <td><a href="{{ route('naans.edit', $naan->id) }}"><strong>{{ $naan->naan }}</strong></a></td>
+                                    <td><strong>{{ $naan->naan }}</strong></td>
                                     <td>{{ $naan->organization_name }}</td>
                                     <td>{{ $naan->organization_acronym ?: '—' }}</td>
                                     <td>{{ $naan->contact_name ?: '—' }}</td>
@@ -55,18 +59,22 @@
                                             <span class="badge badge-secondary">{{ ucfirst($naan->status) }}</span>
                                         @endif
                                     </td>
-                                    <td>
-                                        <a href="{{ route('naans.edit', $naan->id) }}" class="btn btn-sm btn-outline-primary">
-                                            <i class="fas fa-edit"></i> Edit
-                                        </a>
-                                        <form action="{{ route('naans.destroy', $naan->id) }}" method="POST" style="display:inline-block;" onsubmit="return confirm('Are you sure you want to delete this NAAN?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                <i class="fas fa-trash"></i> Delete
-                                            </button>
-                                        </form>
-                                    </td>
+                                    @can('operate-dashboard')
+                                        <td>
+                                            <a href="{{ route('naans.edit', $naan->id) }}" class="btn btn-sm btn-outline-primary">
+                                                <i class="fas fa-edit"></i> Edit
+                                            </a>
+                                            @can('administer-dashboard')
+                                                <form action="{{ route('naans.destroy', $naan->id) }}" method="POST" style="display:inline-block;" onsubmit="return confirm('Are you sure you want to delete this NAAN?');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                        <i class="fas fa-trash"></i> Delete
+                                                    </button>
+                                                </form>
+                                            @endcan
+                                        </td>
+                                    @endcan
                                 </tr>
                             @empty
                                 <tr>

@@ -42,7 +42,7 @@
                             <br>
                             Email, Password, Password Confirmation, and Name fields are mandatory.
                         </h6>
-                        @include('dashboard.user.partials.form')
+                        @include('dashboard.user.partials.form', ['manageProfile' => true])
                     </div>
                     <!-- /.box-body -->
                     <div class="box-footer">

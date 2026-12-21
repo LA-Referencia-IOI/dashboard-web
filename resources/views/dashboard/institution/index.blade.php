@@ -37,7 +37,9 @@
                             <th>Email</th>
                             <th>Responsible</th>
                             <th>Status</th>
-                            <th>Actions</th>
+                            @can('operate-dashboard')
+                                <th>Actions</th>
+                            @endcan
                         </tr>
                     </thead>
                     <tbody>
@@ -58,22 +60,28 @@
                                 <td>{{ $institution->email }}</td>
                                 <td>{{ $institution->responsible }}</td>
                                 <td>{!! $institution->getStatus() !!}</td>
-                                <td>
-                                    <a href="{{ route('institutions.create-ark-institution', $institution->id) }}"
-                                       class="btn btn-warning btn-sm" title="ARK">
-                                        <i class="fas fa-ship"></i>
-                                    </a>
-                                    <a href="{{ route('institutions.edit', $institution->id) }}"
-                                       class="btn btn-primary btn-sm" title="Edit">
-                                        <i class="fas fa-pencil-alt"></i>
-                                    </a>
-                                </td>
+                                @can('operate-dashboard')
+                                    <td>
+                                        @can('administer-dashboard')
+                                            <a href="{{ route('institutions.create-ark-institution', $institution->id) }}"
+                                               class="btn btn-warning btn-sm" title="ARK">
+                                                <i class="fas fa-ship"></i>
+                                            </a>
+                                        @endcan
+                                        <a href="{{ route('institutions.edit', $institution->id) }}"
+                                           class="btn btn-primary btn-sm" title="Edit">
+                                            <i class="fas fa-pencil-alt"></i>
+                                        </a>
+                                    </td>
+                                @endcan
                             </tr>
                         @empty
                             <tr>
                                 <td colspan="8" class="text-center text-muted py-4">
                                     No institutions found.
-                                    <a href="{{ route('authorities.index') }}">Create via an Authority</a>.
+                                    @can('operate-dashboard')
+                                        <a href="{{ route('authorities.index') }}">Create via an Authority</a>.
+                                    @endcan
                                 </td>
                             </tr>
                         @endforelse

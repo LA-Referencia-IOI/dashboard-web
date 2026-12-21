@@ -33,26 +33,10 @@ class SettingController extends Controller
      */
     public function update(SettingRequest $request, User $user)
     {
-        $data = [];
+        $user->update($request->attributesToSave());
 
-        if (!empty($request['password'])) {
-            $request['password'] = bcrypt($request['password']);
-            $data = $request->all();
-        } else {
-            $data = $request->except(['password', 'password_confirmation']);
-        }
-
-        $user->fill($data)->update();
-
-        if ($user) {
-            return redirect()
-                ->route('settings.index')
-                ->with(['message' => 'Changes saved.', 'code' => 'success']);
-        } else {
-            return redirect()
-                ->route('settings.index')
-                ->with(['message' => 'Could not save your changes. Please try again.', 'code' => 'danger']);
-        }
+        return redirect()->route('settings.index')
+            ->with(['message' => 'Changes saved.', 'code' => 'success']);
     }
 
     public function changeMenu()

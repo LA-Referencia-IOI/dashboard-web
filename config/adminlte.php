@@ -237,11 +237,11 @@ return [
             'url'   => 'dashboard/naans',
             'icon'  => 'fas fa-hashtag',
         ],
-        // [
-        //     'text'  => 'ARKs',
-        //     'url'   => 'dashboard/arks',
-        //     'icon'  => 'fas fa-ship',
-        // ],
+        [
+            'text' => 'Institutions',
+            'url'  => 'dashboard/institutions',
+            'icon' => 'fas fa-building',
+        ],
         // ['header' => 'BLOCKCHAIN'],
         // [
         //     'text'  => 'Accounts / Wallets',
@@ -262,6 +262,7 @@ return [
         [
             'text'  => 'Users',
             'url'   => 'dashboard/users',
+            'can'   => 'administer-dashboard',
             'icon'  => 'fas fa-users',
         ],
         // [

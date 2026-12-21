@@ -40,6 +40,7 @@
                             Name and email are required.
                         </h6>
                         @include('dashboard.user.partials.form', [
+                            'manageProfile' => true,
                             'showPasswordTip' => true
                         ])
                     </div>

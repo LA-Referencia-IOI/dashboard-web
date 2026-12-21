@@ -21,11 +21,11 @@ class DashboardAccessTest extends TestCase
         $this->artisan('migrate')->assertExitCode(0);
     }
 
-    private function operator(): User
+    private function administrator(): User
     {
         return User::create([
-            'name' => 'Operator',
-            'email' => 'operator@example.org',
+            'name' => 'Administrator',
+            'email' => 'administrator@example.org',
             'profile' => 0,
             'password' => bcrypt('test-password'),
         ]);
@@ -47,9 +47,9 @@ class DashboardAccessTest extends TestCase
         $this->get('/password/reset')->assertOk()->assertSeeText('Enter your email address');
     }
 
-    public function test_operator_can_still_create_an_account_from_users(): void
+    public function test_administrator_can_still_create_an_account_from_users(): void
     {
-        $this->actingAs($this->operator());
+        $this->actingAs($this->administrator());
         $this->get('/dashboard/user/create')->assertOk()->assertSeeText('Confirm password');
         $this->post('/dashboard/user/create', [
             'name' => 'Reader',
@@ -72,7 +72,7 @@ class DashboardAccessTest extends TestCase
             'X-Forwarded-Proto' => 'http',
             'X-Forwarded-Prefix' => '/admin',
         ]);
-        $user = $this->operator();
+        $user = $this->administrator();
         Http::fake(['*' => Http::response(['result' => '0x400'])]);
 
         $this->get('http://internal.test/login')->assertOk()
@@ -108,7 +108,7 @@ class DashboardAccessTest extends TestCase
             'X-Forwarded-Prefix' => '/operations',
         ]);
         $path = '/dashboard/users?s=Test%20User';
-        $user = $this->operator();
+        $user = $this->administrator();
         $this->get('http://internal.test' . $path)->assertRedirect($root . '/login');
         $this->post('http://internal.test/login', [
             'email' => $user->email, 'password' => 'test-password',
@@ -134,13 +134,13 @@ class DashboardAccessTest extends TestCase
     public function test_rpc_error_does_not_prevent_access_or_show_a_false_height(): void
     {
         Http::fake(['*' => Http::response(['error' => ['code' => -32603]])]);
-        $this->actingAs($this->operator())->get('/dashboard')
+        $this->actingAs($this->administrator())->get('/dashboard')
             ->assertOk()->assertViewHas('blockNumber', 'Unavailable');
     }
 
     public function test_profile_and_user_pages_have_english_labels(): void
     {
-        $user = $this->operator();
+        $user = $this->administrator();
         $this->actingAs($user);
         $this->get('/dashboard/settings')->assertOk()
             ->assertSeeText('Last sign-in')->assertSeeText('Never')

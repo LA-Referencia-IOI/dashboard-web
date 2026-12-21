@@ -2,45 +2,39 @@
 
 namespace App\Http\Requests\Dashboard;
 
+use App\Enums\UserType;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UserRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize()
-    {
-        return true;
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
     public function rules()
     {
-        $rules = [
-            'address' => 'max:191',
-            'name' => 'required|max:191',
-            'profile' => 'required|max:191',
+        return $this->personalRules() + [
+            'profile' => ['required', 'integer', Rule::in(array_keys(UserType::choices()))],
         ];
+    }
 
-        if (isset($this->user->id)) {
-            $rules['email'] = 'required|email|max:255|unique:users,email,' . $this->user->id;
-            $rules['profile'] = 'required|max:191';
-            $rules['password'] = 'confirmed|nullable|min:6';
-            $rules['password_confirmation'] = 'nullable|min:6|same:password';
+    protected function personalRules(): array
+    {
+        $user = $this->route('user');
+
+        return [
+            'name' => 'required|string|max:191',
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
+            'password' => [$user ? 'nullable' : 'required', 'string', 'confirmed', 'min:6'],
+        ];
+    }
+
+    public function attributesToSave(): array
+    {
+        $data = $this->validated();
+        if (isset($data['password'])) {
+            $data['password'] = bcrypt($data['password']);
         } else {
-            $rules['email'] = 'nullable|email|unique:users';
-            $rules['profile'] = 'required|max:191';
-            $rules['password'] = 'confirmed|required|min:6';
-            $rules['password_confirmation'] = 'required|min:6|same:password';
+            unset($data['password']);
         }
 
-        return $rules;
+        return $data;
     }
 }

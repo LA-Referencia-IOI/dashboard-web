@@ -12,8 +12,8 @@ class ImageRepository
 {
     public function saveOrUpdate($request)
     {
-        $class = 'App\\Models\\' . $request['model'];
-        $model = new $class();
+        // Profile pictures always belong to the authenticated user.
+        $user = $request->user();
 
         try {
             DB::beginTransaction();
@@ -30,11 +30,9 @@ class ImageRepository
                 throw new Exception($validator->errors()->first('file'));
             }
 
-            $objClass = $model::find($request['id']);
-
             $highlight = isset($request['highlight']) && $request['highlight'] == 1 ? 1 : 0;
 
-            $file = $objClass
+            $file = $user
                 ->files()
                 ->where('highlight', '=', $highlight)
                 ->get()
@@ -45,7 +43,7 @@ class ImageRepository
                     throw new Exception('Could not remove the previous picture from storage.');
                 }
 
-                $objClass->files()->detach($file);
+                $user->files()->detach($file);
                 $file->delete();
             }
 
@@ -62,7 +60,7 @@ class ImageRepository
                 'highlight' => $highlight,
             ]);
 
-            $objClass->files()->attach($file);
+            $user->files()->attach($file);
 
             DB::commit();
 
@@ -71,7 +69,7 @@ class ImageRepository
             if ($upload) {
                 return [
                     'status' => true,
-                    'id' => $request['id'],
+                    'id' => $user->id,
                     'message' => 'Profile picture uploaded.',
                     'code' => 'success',
                 ];
@@ -85,7 +83,7 @@ class ImageRepository
                 'message' => 'Could not upload the picture. Please try again.',
                 'exception' => $e->getMessage(),
                 'code' => 'danger',
-                'id' => $request['id'],
+                'id' => $user->id,
             ];
         }
     }

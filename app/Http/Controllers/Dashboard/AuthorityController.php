@@ -113,6 +113,10 @@ class AuthorityController extends Controller
 
     public function show(Authority $authority)
     {
+        if (!auth()->user()->can('administer-dashboard')) {
+            return view($this->viewPath . 'show', compact('authority'));
+        }
+
         $authority->load('institutions', 'account', 'blockchains', 'naans');
         $clientKeyState = ['status' => 'pending', 'public_key' => $authority->client_public_key, 'key_id' => null];
         if ($authority->wallet_address || $authority->isRegistered()) {
@@ -305,7 +309,7 @@ class AuthorityController extends Controller
 
     public function apiData(Authority $authority)
     {
-        $adminApiUrl = env('ADMIN_API_BASE_URL');
+        $adminApiUrl = rtrim((string) config('services.dark.admin_api_url'), '/');
         if (!$adminApiUrl) {
             return response()->json(['error' => 'API not configured'], 500);
         }
@@ -315,25 +319,27 @@ class AuthorityController extends Controller
             $balanceResponse = Http::timeout(5)->get($adminApiUrl . '/api/v1/admin/authority/' . $authority->id . '/balance');
 
             $naansCount = 0;
-            $balance = $authority->balance; // fallback to local
+            $balance = $authority->balance;
+            $wallet = $authority->wallet_address;
 
             if ($authResponse->successful()) {
                 $naansCount = count($authResponse->json('naans') ?? []);
             }
             if ($balanceResponse->successful()) {
                 $balance = $balanceResponse->json('balance_eth') ?? $balance;
-                
-                // Update local balance and wallet address
-                $authority->balance = $balance;
-                if ($balanceResponse->json('wallet_address')) {
-                    $authority->wallet_address = $balanceResponse->json('wallet_address');
-                }
-                $authority->save();
+                $wallet = $balanceResponse->json('wallet_address') ?: $wallet;
 
-                // Snapshot for history if changed or first time
-                $lastHistory = $authority->balanceHistories()->latest()->first();
-                if (!$lastHistory || $lastHistory->balance != $balance) {
-                    $authority->balanceHistories()->create(['balance' => $balance]);
+                // Read-only visits must not persist wallet details or balance snapshots.
+                if (auth()->user()->can('administer-dashboard')) {
+                    $authority->balance = $balance;
+                    $authority->wallet_address = $wallet;
+                    $authority->save();
+
+                    // Snapshot for history if changed or first time
+                    $lastHistory = $authority->balanceHistories()->latest()->first();
+                    if (!$lastHistory || $lastHistory->balance != $balance) {
+                        $authority->balanceHistories()->create(['balance' => $balance]);
+                    }
                 }
             }
 
@@ -341,7 +347,7 @@ class AuthorityController extends Controller
                 'naans_count' => $naansCount,
                 'naans' => $authResponse->json('naans') ?? [],
                 'balance' => number_format((float)$balance, 4) . ' dark',
-                'wallet_address' => $authority->wallet_address,
+                'wallet_address' => $wallet,
             ]);
 
         } catch (\Throwable $th) {

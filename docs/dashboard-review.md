@@ -2,14 +2,13 @@
 
 This review covers the Laravel Dashboard. Changes to the Dashboard login do
 not affect Minter authority signatures, on-chain permissions or existing user
-records. The access table describes the current implementation. A replacement
-policy is still pending approval.
+records. Profiles apply to the entire Dashboard deployment.
 
 ## Entry and language
 
 - Public self-registration is disabled. Neither GET nor POST at `/register`
   is routed. The password reset routes remain registered. Existing users
-  sign in as before. Account creation is available from **Users → New User**.
+  sign in as before. Administrators create accounts through **Users → New User**.
 - The UI uses English, including Laravel validation, AdminLTE, date pickers,
   profile forms, dialogs and feedback. There is no language selector.
   User content, record metadata, external responses and stored identifiers
@@ -24,47 +23,49 @@ policy is still pending approval.
   waits for an unused legacy counter or probes each registered network.
   The ARK count and worker status are still loaded separately.
 
-## What each profile can reach today
+## Global profiles
 
-All 87 routes in the Dashboard group require a session. The table covers
-application authorization at the route and controller level. Validation,
-record state and upstream checks can still reject an action. Access to an
-action does not establish that it will complete.
-
-| Capability | Administrator (0) | Institution (1) | User (2) |
+| Capability | Administrator (0) | Operator (3) | Viewer (2) |
 | --- | --- | --- | --- |
-| Home, workers, failures, server resources and service health | Yes | Yes | Yes |
-| Block Explorer link when configured | Yes | Yes | Yes |
-| Grafana and Prometheus links when configured | Yes | Hidden | Hidden |
-| Profile, password and profile image controls | Yes | Yes | Yes |
-| List, create, update and delete Dashboard users | Yes | Yes | Yes |
-| Manage authorities, institutions and NAANs | Yes | Yes | Yes |
-| Register or retire authorities, change client keys, authorize NAANs, fund wallets and transfer PIDs | Yes | Yes | Yes |
-| Read recent ARKs and metadata, manage and export local ARKs | Yes | Yes | Yes |
-| Network, accounts, wallet actions, logs and backup views | Yes | Yes | Yes |
-| Run integration tests, download results and edit health-check URLs | Yes | Yes | Yes |
+| Home, workers, aggregate failures, resources, service health and Block Explorer | Yes | Yes | Yes |
+| View authorities, balances, institutions, NAANs, recent ARKs and metadata | Yes | Yes | Yes |
+| Edit own name, email, password, picture and menu preferences | Yes | Yes | Yes |
+| Detailed worker failures, Grafana and Prometheus links, service URLs | Yes | Yes | No |
+| Create and edit institutions under existing authorities and maintain local NAANs | Yes | Yes | No |
+| Export local ARKs | Yes | Yes | No |
+| Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
+| Manage users and roles, remove registry records and modify local ARKs | Yes | No | No |
+| Wallets, transfers, network, logs, backups and health URL configuration | Yes | No | No |
+| Run integration tests and download their output | Yes | No | No |
 
-The only profile-specific branch found in these controllers filters the
-observability links in `TestController::apiHealth`. External monitoring
-systems have their own access controls. Some routes are absent from the menu.
-The API network check in `routes/api.php` is separate from the Dashboard group.
+Every Dashboard route requires a session and one explicit gate. The same
+gates control menus and actions. Operator access covers every institution.
+Creating a local NAAN never authorizes it on chain. The integration runner
+can register an authority, so it requires Administrator even when launched
+directly. Routine health checks exclude the wallet creation endpoint.
+Authority balance queries return live results to all profiles. Only an
+administrator's query can persist wallet details or balance history.
 
-### Decisions before granting access to more operators
+Personal settings accept only personal fields and reject profile changes.
+Only the owner can change their picture. Administrators assign roles through
+user management. Demotion and deletion lock the administrator rows inside a
+transaction to protect the last administrator.
 
-1. Decide who may administer users and profiles. The settings form shares the
-   user editor and includes the profile field. `SettingRequest` and
-   `SettingController` do not enforce owner-only edits or protect role changes.
-   Image operations also need consistent ownership checks.
-2. Decide whether institutions need a scoped view or write access. The current
-   user schema has no institution or authority association. The profile alone
-   cannot establish which records belong to a user.
-3. Decide which operations belong in the Dashboard. Health checks and the
-   integration test have different effects. The test can create records and
-   submit transactions. Editing a local environment file conflicts with
-   deployer-managed configuration.
-4. Before enforcing a policy, agree on the role matrix and test each protected
-   action directly, including denials with no database or upstream effects.
-   Keep the menu consistent with server-side enforcement.
+## Rollout and existing accounts
+
+1. Confirm a working administrator account before updating. Review existing
+   accounts, including any created while registration was open. Dashboard
+   access is global, including contact details and operational summaries.
+2. Keep the existing integer column. No migration or bulk reassignment is
+   needed. ID 0 retains Administrator and ID 2 becomes Viewer. Historical
+   Institution accounts (1) receive Viewer access. Unknown IDs are denied.
+3. Assign Operator (3) explicitly where needed. The account form offers only
+   the three current roles and defaults to Viewer. Saving a legacy account
+   with Viewer selected normalizes its stored profile to 2.
+4. Verify the menu and direct links for each role in a sandbox. Check the
+   independent access controls of Admin API and monitoring services separately.
+   Older Dashboard releases lack these route checks. Restrict access before
+   rolling back.
 
 ## Other findings for a separate change
 
@@ -83,10 +84,33 @@ The API network check in `routes/api.php` is separate from the Dashboard group.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. A separate smoke check opened 18 pages per
-profile, including the user, authority, NAAN and network forms. The three
-legacy rendering failures above came from a broader route check with sample
-records. The profile review did not execute live administrative effects.
+CSRF and a stripped gateway prefix. The role tests check all 87 route gates and
+18 page responses for each current profile and legacy ID 1, including HTTP
+403 responses. Direct requests cover authority registration, funding, NAAN
+authorization, user management, ownership and the indirect integration runner.
+The three legacy rendering failures above came from a broader route check
+with sample records.
+
+### Last administrator under concurrent requests
+
+The [MySQL test](development.md#concurrent-administrator-changes-on-mysql)
+ran three times with fresh local MySQL 8.0.46 instances, InnoDB,
+`REPEATABLE-READ` and PHP 8.3.37. Each case started with two administrators
+targeting each other. A demotion changed the other user's role to Operator.
+Both requests were observed waiting in `performance_schema.data_lock_waits`
+before the coordinator released the rows.
+
+| Concurrent actions | Runs passed | HTTP results per run | Administrators left |
+| --- | ---: | --- | ---: |
+| Delete / delete | 3/3 | One 302 to Users and one 403 | 1 |
+| Delete / demote | 3/3 | One 302 to Users and one 403 | 1 |
+| Demote / delete | 3/3 | One 302 to Users and one 403 | 1 |
+| Demote / demote | 3/3 | One 302 to Users and one 403 | 1 |
+
+All 12 cases preserved the successful actor as the sole administrator and
+verified the other account's deletion or new profile. The test uses Laravel
+routes and middleware with the lab session guard. It bypasses browser sign-in.
+The separate PHPUnit run passed 40 tests with 1,448 assertions.
 
 Repeat the automated checks with the isolated setup in [development.md](development.md).
 Before rollout, verify login through the actual gateway, including a protected

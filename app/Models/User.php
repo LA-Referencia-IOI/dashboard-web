@@ -34,6 +34,7 @@ class User extends Authenticatable
      * @var array
      */
     protected $casts = [
+        'profile' => 'integer',
         'email_verified_at' => 'datetime',
     ];
 
@@ -90,18 +91,6 @@ class User extends Authenticatable
 
     public function getProfileAlias()
     {
-        switch ($this->profile) {
-            case 0:
-                return 'Administrator';
-
-            case 1:
-                return 'Institution';
-
-            case 2:
-                return 'User';
-
-            default:
-                return 'Undefined';
-        }
+        return $this->profile_description;
     }
 }

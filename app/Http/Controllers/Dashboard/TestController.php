@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Dashboard;
 
-use App\Enums\UserType;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -271,8 +270,7 @@ class TestController extends Controller
             ['name' => 'IPFS Cluster API',   'env' => 'IPFS_CLUSTER_API_URL','url' => env('IPFS_CLUSTER_API_URL')],
         ];
 
-        $isAdministrator = auth()->check()
-            && (int) auth()->user()->profile === UserType::Administrator;
+        $canOperate = auth()->user()->can('operate-dashboard');
 
         $observabilityLinks = [
             [
@@ -281,7 +279,7 @@ class TestController extends Controller
                 'url' => trim((string) config('services.dark.grafana_url')),
                 'icon' => 'fas fa-chart-line',
                 'color' => 'warning',
-                'admin_only' => true,
+                'operator_only' => true,
             ],
             [
                 'name' => 'Prometheus',
@@ -289,7 +287,7 @@ class TestController extends Controller
                 'url' => trim((string) config('services.dark.prometheus_url')),
                 'icon' => 'fas fa-fire-alt',
                 'color' => 'danger',
-                'admin_only' => true,
+                'operator_only' => true,
             ],
             [
                 'name' => 'Block Explorer',
@@ -297,14 +295,14 @@ class TestController extends Controller
                 'url' => trim((string) config('services.dark.block_explorer_url')),
                 'icon' => 'fas fa-cubes',
                 'color' => 'info',
-                'admin_only' => false,
+                'operator_only' => false,
             ],
         ];
 
         $observabilityLinks = array_values(array_filter(
             $observabilityLinks,
-            function ($link) use ($isAdministrator) {
-                return !$link['admin_only'] || $isAdministrator;
+            function ($link) use ($canOperate) {
+                return !$link['operator_only'] || $canOperate;
             }
         ));
 
@@ -313,8 +311,8 @@ class TestController extends Controller
 
     public function checkApis(Request $request)
     {
+        // Probe service health only. Wallet provisioning is an administrative action.
         $healthChecks = [
-            'CREATE_WALLET'       => ['method' => 'GET',  'path' => ''],
             'BLOCK_NUMBER'        => ['method' => 'POST', 'path' => '', 'body' => ['jsonrpc' => '2.0', 'method' => 'eth_blockNumber', 'params' => [], 'id' => 1]],
             'LIVENESS'            => ['method' => 'GET',  'path' => ''],
             'ADMIN_API_BASE_URL'  => ['method' => 'GET',  'path' => '/api/v1/admin/status'],
@@ -373,6 +371,15 @@ class TestController extends Controller
                     'message' => substr($e->getMessage(), 0, 120),
                     'time_ms' => $elapsed,
                 ];
+            }
+        }
+
+        if (!$request->user()->can('operate-dashboard')) {
+            foreach ($results as $i => $result) {
+                unset($results[$i]['url']);
+                if (in_array($result['status'], ['offline', 'error'], true)) {
+                    $results[$i]['message'] = 'Health check failed';
+                }
             }
         }
 

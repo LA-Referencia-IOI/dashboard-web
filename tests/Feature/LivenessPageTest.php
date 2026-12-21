@@ -31,7 +31,7 @@ class LivenessPageTest extends TestCase
         $this->assertSame('http://localhost/explorer/', $links['Block Explorer']['url']);
     }
 
-    public function test_non_administrator_only_receives_block_explorer_link(): void
+    public function test_viewer_only_receives_block_explorer_link(): void
     {
         config([
             'services.dark.grafana_url' => 'http://localhost:3000/dashboards',

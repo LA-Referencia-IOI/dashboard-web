@@ -34,14 +34,12 @@
             {{ Form::text('name', null, ['class' => 'form-control']) }}
         </div>
     </div>
-    <div class="col-md-4">
-    <div class="form-group">
-            {{ Form::label('profile', 'Profile') }}
-            {{ Form::select('profile', [
-                '0' => 'Administrator',
-                '1' => 'Institution',
-                '2' => 'User',
-            ], null, array('class' => 'form-control')) }}
+    @if (!empty($manageProfile))
+        <div class="col-md-4">
+            <div class="form-group">
+                {{ Form::label('profile', 'Profile') }}
+                {{ Form::select('profile', \App\Enums\UserType::choices(), null, ['class' => 'form-control']) }}
+            </div>
         </div>
-    </div>
+    @endif
 </div>
