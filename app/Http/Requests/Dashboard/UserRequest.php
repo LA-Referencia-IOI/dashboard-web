@@ -29,9 +29,7 @@ class UserRequest extends FormRequest
             'profile' => 'required|max:191',
         ];
 
-        if (isset($this->user->id)) { // se tem id é edição
-
-
+        if (isset($this->user->id)) {
             $rules['email'] = 'required|email|max:255|unique:users,email,' . $this->user->id;
             $rules['profile'] = 'required|max:191';
             $rules['password'] = 'confirmed|nullable|min:6';

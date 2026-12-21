@@ -34,7 +34,7 @@
                     {!! config('adminlte.logo', '<b>Admin</b>LTE') !!}
                 </div>
             </div>
-            <p class="login-card-description text-center">Informe o seu e-mail para redefinir a sua senha</p>
+            <p class="login-card-description text-center">Enter your email address to reset your password</p>
 
             @if (session('status'))
                 <div class="alert alert-success">

@@ -79,7 +79,7 @@
                         <tr>
                             <th>Institution ID</th>
                             <th>Type</th>
-                            <th>Nº Nodes</th>
+                            <th>Nodes</th>
                             <th>Local</th>
                             <th>Status</th>
                             <th>Description</th>

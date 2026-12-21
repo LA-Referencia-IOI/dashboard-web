@@ -42,7 +42,7 @@ class ImageRepository
 
             if ($file) {
                 if (!Storage::delete($file->path . $file->name)) {
-                    throw new Exception('Erro ao remover a imagem fisicamente do disco. Tente novamente!');
+                    throw new Exception('Could not remove the previous picture from storage.');
                 }
 
                 $objClass->files()->detach($file);
@@ -72,17 +72,17 @@ class ImageRepository
                 return [
                     'status' => true,
                     'id' => $request['id'],
-                    'message' => 'Imagem adicionada com sucesso.',
+                    'message' => 'Profile picture uploaded.',
                     'code' => 'success',
                 ];
             } else {
-                throw new Exception('Erro ao adicionar imagem. Tente novamente!');
+                throw new Exception('Could not upload the picture. Please try again.');
             }
         } catch (Exception $e) {
             DB::rollBack();
             return [
                 'status' => false,
-                'message' => 'Erro ao adicionar imagem. Exception: ' . $e->getMessage(),
+                'message' => 'Could not upload the picture. Please try again.',
                 'exception' => $e->getMessage(),
                 'code' => 'danger',
                 'id' => $request['id'],

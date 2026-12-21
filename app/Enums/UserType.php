@@ -17,7 +17,7 @@ final class UserType extends Enum
         }
 
         if ($value === self::Instituition) {
-            return 'Instituition';
+            return 'Institution';
         }
 
         if ($value === self::User) {

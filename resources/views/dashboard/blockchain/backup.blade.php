@@ -20,7 +20,7 @@
         <div class="col-lg-3 col-6">
             <div class="small-box bg-purple">
                 <div class="inner">
-                    <h3>Nº backups<sup style="font-size: 20px"></sup> </h3>
+                    <h3>Backups<sup style="font-size: 20px"></sup> </h3>
                     <p>{{$totalFiles}}</p>
                 </div>
                 <div class="icon">

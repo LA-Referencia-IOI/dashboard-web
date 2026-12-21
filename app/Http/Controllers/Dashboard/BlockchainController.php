@@ -78,27 +78,21 @@ class BlockchainController extends Controller
 
     public function fetchLogs()
     {
-        // URL da API que retorna os logs
         $apiUrl = "http://api-01.dark-pid.net/monitor-logs";
 
         try {
-            // Faz a requisição GET à API
             $response = Http::get($apiUrl);
-            // Verifica se a requisição foi bem-sucedida
             if ($response->failed()) {
                 die("Error fetching logs from API: " . $response->status());
             }
 
-            // Obtém o conteúdo da resposta como texto
             $logs = $response->body();
 
-            // Converte os logs em array de linhas
             $logsArray = explode("\n", trim($logs));
             if (empty($logsArray)) {
                 return 'No logs found or empty response from API.';
             }
 
-            // Gera o HTML para exibir os logs
             $logHtml = '';
             foreach ($logsArray as $line) {
                 $logHtml .= '<div class="log-line">' . htmlspecialchars($line) . '</div>';
@@ -127,7 +121,6 @@ class BlockchainController extends Controller
                 die("Error fetching logs from API: " . $response->status());
             }
 
-            // Obtém o conteúdo da resposta como texto
             $resp = $response->json();
 
             $totalFiles = $resp["totalFiles"];

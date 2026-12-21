@@ -110,13 +110,12 @@
     @endif
 
     <script src="{{ asset('plugins/bootstrap-datepicker/dist/js/bootstrap-datepicker.min.js') }}"></script>
-    <script src="{{ asset('plugins/bootstrap-datepicker/dist/locales/bootstrap-datepicker.pt-BR.min.js') }}"></script>
     <script src="{{ asset('plugins/bootstrap-wysihtml5/bootstrap3-wysihtml5.all.min.js') }}"></script>
     <script src="{{ asset('plugins/are-you-sure/jquery.are-you-sure.js?v=a87b8160-5be0-418e-b4b2-140d8a13def1') }}">
     </script>
     <script src="{{ asset('plugins/jquery-mask/jquery.mask.min.js') }}"></script>
     <script src="//cdn.jsdelivr.net/npm/gasparesganga-jquery-loading-overlay@2.1.6/dist/loadingoverlay.min.js"></script>
-    <script src="{{ asset('assets/js/dashboard.js?v=abzca191-ccia-018e-zab2-028a8903dyzz') }}"></script>
+    <script src="{{ asset('assets/js/dashboard.js?v=2') }}"></script>
 
     {{-- Custom Scripts --}}
     @yield('adminlte_js')

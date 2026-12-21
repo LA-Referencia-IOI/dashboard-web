@@ -4,14 +4,14 @@
 
 @section('content_header')
     <h5>
-        Welcome {{ \Auth::user()->name }} || Today: {{ now()->format('d/m/Y') }}
+        Welcome, {{ auth()->user()->name }} · {{ now()->format('d/m/Y') }}
     </h5>
 @endsection
 
 @section('content')
     @if (session('message'))
         <div class="alert alert-{{ session('code') }} alert-dismissible">
-            <h4>Atenção!</h4>
+            <h4>Attention!</h4>
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
             {{ session('message') }}
         </div>
@@ -21,18 +21,18 @@
             <div class="small-box bg-purple">
             <div class="inner">
                 <h3>NAANs<sup style="font-size: 20px"></sup> </h3>
-                <p>{!!$countNaans!!}</p>
+                <p>{{ $countNaans }}</p>
             </div>
             <div class="icon">
                 <i class="fas fa-fw fa-hashtag"></i>
             </div>
-            <a href="{{route('naans.index')}}" class="small-box-footer">See <i class="fas fa-arrow-circle-right"></i></a>
+            <a href="{{route('naans.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
             </div>
         </div>
         <div class="col-2">
             <div class="small-box bg-info">
             <div class="inner">
-                <h3>ARKs<sup style="font-size: 20px"> stored</sup> </h3>
+                <h3>Published ARKs</h3>
                 <p id="arks-count-display"><i class="fas fa-spinner fa-spin"></i> Loading...</p>
             </div>
             <div class="icon">
@@ -44,14 +44,14 @@
         <div class="col-2">
             <div class="small-box bg-purple">
             <div class="inner">
-                <h3>Block<sup style="font-size: 20px"> last</sup> </h3>
+                <h3>Latest block</h3>
 
-                <p>{!!$blockNumber!!}</p>
+                <p>{{ $blockNumber }}</p>
             </div>
             <div class="icon">
                 <i class="fas fa-fw fa-spinner"></i>
             </div>
-            <a href="{{route('blockchains.index')}}" class="small-box-footer">see <i class="fas fa-arrow-circle-right"></i></a>
+            <a href="{{route('blockchains.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
             </div>
         </div>
         <div class="col-2">
@@ -63,7 +63,7 @@
             <div class="icon">
                 <i class="fas fa-fw fa-cogs"></i>
             </div>
-            <a href="{{route('workers.index')}}" class="small-box-footer">See <i class="fas fa-arrow-circle-right"></i></a>
+            <a href="{{route('workers.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
             </div>
         </div>
         <div class="col-2">
@@ -75,19 +75,19 @@
             <div class="icon">
                 <i class="fas fa-fw fa-layer-group"></i>
             </div>
-            <a href="{{route('workers.index')}}" class="small-box-footer">See <i class="fas fa-arrow-circle-right"></i></a>
+            <a href="{{route('workers.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
             </div>
         </div>
         <div class="col-2">
             <div class="small-box bg-danger">
             <div class="inner">
                 <h3>Errors<sup style="font-size: 20px"></sup></h3>
-                <p id="errors-count">—</p>
+                <p>Permanent failures</p>
             </div>
             <div class="icon">
                 <i class="fas fa-fw  fa-wrench"></i>
             </div>
-            <a href="{{route('workers.errors')}}" class="small-box-footer">see <i class="fas fa-arrow-circle-right"></i></a>
+            <a href="{{route('workers.errors')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
             </div>
         </div>
     </div>
@@ -126,38 +126,18 @@
             document.getElementById('processing-count').innerHTML = '<small>N/A</small>';
         });
 
-    // Fetch ARKs stored count
-    const arksCountUrl = @json(route('arks.api.count'));
-    fetch(arksCountUrl)
-        .then(response => response.json())
-        .then(data => {
-            // Assuming the JSON returns something like { "count": 10 } or just the number.
-            let countText = 'Error';
-            if (data && typeof data.count !== 'undefined') {
-                countText = new Intl.NumberFormat().format(data.count);
-            } else if (data && !data.error && typeof data === 'number') {
-                countText = new Intl.NumberFormat().format(data);
-            } else if (data && data.error) {
-                countText = '<small class="text-danger">API Error</small>';
-            } else {
-                // fallback if the JSON structure is different but still holds the number
-                // try to extract the first key if it's an object, or just display it if it's string
-                try {
-                    let vals = Object.values(data);
-                    if(vals.length > 0 && typeof vals[0] === 'number') {
-                        countText = new Intl.NumberFormat().format(vals[0]);
-                    } else {
-                        countText = JSON.stringify(data).substring(0, 10);
-                    }
-                } catch(e) {
-                    countText = 'Data Error';
-                }
-            }
-            document.getElementById('arks-count-display').innerHTML = countText;
+    const arkCount = document.getElementById('arks-count-display');
+    fetch(@json(route('arks.api.count')))
+        .then(response => {
+            if (!response.ok) throw new Error('ARK count unavailable');
+            return response.json();
         })
-        .catch(error => {
-            console.error('Error fetching ARKs count:', error);
-            document.getElementById('arks-count-display').innerHTML = '<small class="text-danger">Failed to connect</small>';
-        });
+        .then(data => {
+            const count = typeof data === 'number' ? data : data.count;
+            arkCount.textContent = Number.isSafeInteger(count) && count >= 0
+                ? new Intl.NumberFormat('en').format(count)
+                : 'Unavailable';
+        })
+        .catch(() => { arkCount.textContent = 'Unavailable'; });
 </script>
 @endpush

@@ -38,11 +38,11 @@ class UserController extends Controller
         if ($user) {
             return redirect()
                 ->route('users.index')
-                ->with(['message' => 'Cadastrado realizado com sucesso.', 'code' => 'success']);
+                ->with(['message' => 'User created.', 'code' => 'success']);
         } else {
             return redirect()
-                ->route('user.create')
-                ->with(['message' => 'Erro ao cadastrar. Tente novamente!', 'code' => 'danger']);
+                ->route('users.create')
+                ->with(['message' => 'Could not create the user. Please try again.', 'code' => 'danger']);
         }
     }
 
@@ -69,11 +69,11 @@ class UserController extends Controller
         if ($user) {
             return redirect()
                 ->route('users.index')
-                ->with(['message' => 'Edição realizada com sucesso.', 'code' => 'success']);
+                ->with(['message' => 'Changes saved.', 'code' => 'success']);
         } else {
             return redirect()
-                ->route('user.create')
-                ->with(['message' => 'Erro ao editar. Tente novamente!', 'code' => 'danger']);
+                ->route('users.create')
+                ->with(['message' => 'Could not save your changes. Please try again.', 'code' => 'danger']);
         }
     }
 
@@ -85,11 +85,11 @@ class UserController extends Controller
         if ($user) {
             return redirect()
                 ->route('users.index')
-                ->with(['message' => 'Ação de exclusão realizada com sucesso.', 'code' => 'success']);
+                ->with(['message' => 'User deleted.', 'code' => 'success']);
         } else {
             return redirect()
                 ->route('users.index')
-                ->with(['message' => 'Erro ao excluir. Tente novamente!', 'code' => 'danger']);
+                ->with(['message' => 'Could not delete the user. Please try again.', 'code' => 'danger']);
         }
     }
 

@@ -4,20 +4,6 @@
     <link rel="stylesheet" href="{{ asset('vendor/icheck-bootstrap/icheck-bootstrap.min.css') }}">
 @stop
 
-@php($login_url = View::getSection('login_url') ?? config('adminlte.login_url', 'login'))
-@php($register_url = View::getSection('register_url') ?? config('adminlte.register_url', 'register'))
-@php($password_reset_url = View::getSection('password_reset_url') ?? config('adminlte.password_reset_url', 'password/reset'))
-
-@if (config('adminlte.use_route_url', false))
-    @php($login_url = $login_url ? route($login_url) : '')
-    @php($register_url = $register_url ? route($register_url) : '')
-    @php($password_reset_url = $password_reset_url ? route($password_reset_url) : '')
-@else
-    @php($login_url = $login_url ? url($login_url) : '')
-    @php($register_url = $register_url ? url($register_url) : '')
-    @php($password_reset_url = $password_reset_url ? url($password_reset_url) : '')
-@endif
-
 @section('auth_header', __('adminlte::adminlte.login_message')) 
 
 @section('css')
@@ -42,7 +28,7 @@
                 </div>
             </div>
             <p class="login-card-description text-center">Enter your credentials to log in</p>
-            <form action="{{ $login_url }}" method="post">
+            <form id="login-form" action="{{ route('login') }}" method="post">
                 @csrf
                 <div class="form-group">
                     <label for="email">{{ __('adminlte::adminlte.email') }}
@@ -52,7 +38,7 @@
                             </span>
                         @enderror
                     </label>
-                    <input id="email" type="email" name="email"
+                    <input id="email" type="email" required autocomplete="username" name="email"
                         class="form-control @error('email')mb-0 is-invalid @enderror" value="{{ old('email') }}"
                         placeholder="{{ __('adminlte::adminlte.email') }}" autofocus>
                 </div>
@@ -65,24 +51,43 @@
                             </span>
                         @enderror
                     </label>
-                    <input id="password" type="password" name="password"
+                    <input id="password" type="password" required autocomplete="current-password" name="password"
                         class="form-control @error('password')mb-0 is-invalid @enderror"
                         placeholder="{{ __('adminlte::adminlte.password') }}">
                 </div>
-                <button type=submit
+                <button type="submit"
                     class="btn btn-block {{ config('adminlte.classes_auth_btn', 'btn-flat btn-primary') }}">
                     <span class="fas fa-sign-in-alt"></span>
                     {{ __('adminlte::adminlte.sign_in') }}
                 </button>
             </form>
-            <!-- <a href="{{ $password_reset_url }}"
-                class="forgot-password-link">{{ __('adminlte::adminlte.i_forgot_my_password') }}</a> -->
-            <!-- <p class="login-card-footer-text">
-                <a href="{{ $register_url }}" class="text-reset">
-                    {{ __('adminlte::adminlte.register_a_new_membership') }}
-                </a>
-            </p> -->
             @include('vendor.adminlte.auth.footer-nav')
         </div>
     </div>
 @stop
+
+@push('js')
+<script>
+    // A second POST can reuse the CSRF token invalidated by the first login.
+    const loginForm = document.getElementById('login-form');
+    const signIn = loginForm.querySelector('button[type="submit"]');
+    const originalLabel = signIn.innerHTML;
+    loginForm.addEventListener('submit', event => {
+        if (signIn.disabled) {
+            event.preventDefault();
+            return;
+        }
+        signIn.disabled = true;
+        signIn.setAttribute('aria-busy', 'true');
+        signIn.textContent = 'Signing in…';
+    });
+
+    // A page restored from browser history can retain the disabled button.
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        signIn.disabled = false;
+        signIn.removeAttribute('aria-busy');
+        signIn.innerHTML = originalLabel;
+    });
+</script>
+@endpush

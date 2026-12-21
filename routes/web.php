@@ -143,5 +143,6 @@ Route::group(['middleware' => ['https.protocol']], function () {
 
     });
 
-    Auth::routes();
+    // Account provisioning stays in the authenticated user-management flow.
+    Auth::routes(['register' => false]);
 });

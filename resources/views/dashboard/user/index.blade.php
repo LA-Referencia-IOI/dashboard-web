@@ -14,7 +14,7 @@
             <div class="pull-right col-md-4" style="padding: 0px;">
                 {{ Form::open(['method' => 'GET', 'route' => ['users.index'], 'style' => 'display: inline']) }}
                     <div class="input-group input-group-sm">
-                        <input value="{{ $s }}" type="text" class="form-control input-sm" name="s" placeholder="Enter user name snippet to search...">
+                        <input value="{{ $s }}" type="text" class="form-control input-sm" name="s" placeholder="Search by name">
                         <span class="input-group-btn">
                             <button type="submit" class="btn btn-custom btn-flat"><i class="fa fa-search"></i></button>
                         </span>
@@ -39,14 +39,16 @@
                             <tr>
                                 <td>{{ $user->getProfileDescriptionAttribute() }}</td>
                                 <td>{{ $user->name }}</td>
-                                <td>{!! $user->getRegistration() !!}</td>
+                                <td>{{ $user->getRegistration() }}</td>
                                 <td>{{ $user->last_login_at }}</td>
                                 <td>
                                     <a href="{{ route('users.edit', $user->id) }}" alt="Edit" title="Edit" class="btn btn-primary btn-sm"><i class="fa fa-pencil-alt"></i></a>
                                     <button alt="Delete" title="Delete" class="btn btn-danger btn-sm" onclick="confirmDelete({{ $user->id }}, '{{ route('users.destroy', ['user' => $user->id]) }}')"><i class="fa fa-trash"></i></button>
                                 </td>
                             </tr>
-                        @endforeach
+                        @empty
+                            <tr><td colspan="5">No users found.</td></tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>

@@ -7,23 +7,18 @@ $(function () {
 
   $('[data-toggle="tooltip"]').tooltip();
 
-  // Utilizar no input data-ays-ignore="true" para ignorar ou
-  // "ays-ignore" como classe no input
-  // É interessante usar o setTimeout para
-  // ter certeza que o select2 será carregado
-  // e só depois a verificação de alteração
-  // nos campos será feita.
+  // Wait for Select2 to initialize before tracking unsaved changes.
   setTimeout(() => {
     $("form.areyousure").areYouSure({
       message:
-        "Existem mudanças que ainda não foram salvas. Você realmente deseja sair da página?",
+        "You have unsaved changes. Leave this page?",
     });
   }, 2000);
 
   $(".datepicker")
     .datepicker({
       autoclose: true,
-      language: "pt-BR",
+      language: "en",
       format: "dd/mm/yyyy",
     })
     .mask("00/00/0000", {
@@ -32,7 +27,7 @@ $(function () {
 
   $(".datepicker-only-year").datepicker({
     autoclose: true,
-    language: "pt-BR",
+    language: "en",
     format: "yyyy",
     viewMode: "years",
     minViewMode: "years",
@@ -40,7 +35,7 @@ $(function () {
 
   $(".datepicker-only-month-year").datepicker({
     autoclose: true,
-    language: "pt-BR",
+    language: "en",
     format: "mm-yyyy",
     startView: "months",
     minViewMode: "months",
@@ -82,9 +77,9 @@ $(function () {
 });
 
 function showAlert(title, message, button) {
-  var title = title || "Alerta!";
-  var message = message || "Campos com (*) são obrigatórios.";
-  var button = button || "CERTO, ENTENDI!";
+  var title = title || "Notice";
+  var message = message || "Fields marked with an asterisk are required.";
+  var button = button || "OK";
 
   $("#modal-alert .title").html(title);
   $("#modal-alert .message").html(message);
@@ -163,7 +158,7 @@ function changeMenu() {
 function uploadImage(form) {
   $.LoadingOverlay("show", {
     imageColor: "#ccc",
-    text: "Enviando imagem. Aguarde...",
+    text: "Uploading image…",
     textColor: "#ccc",
   });
 

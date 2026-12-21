@@ -1,0 +1,153 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
+
+class DashboardAccessTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => ':memory:',
+            'services.dark.rpc_url' => 'http://rpc.test',
+        ]);
+        $this->artisan('migrate')->assertExitCode(0);
+    }
+
+    private function operator(): User
+    {
+        return User::create([
+            'name' => 'Operator',
+            'email' => 'operator@example.org',
+            'profile' => 0,
+            'password' => bcrypt('test-password'),
+        ]);
+    }
+
+    public function test_registration_routes_are_disabled_and_password_reset_remains_available(): void
+    {
+        $this->assertFalse(Route::has('register'));
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', [
+            'name' => 'Visitor',
+            'email' => 'visitor@example.org',
+            'password' => 'test-password',
+            'password_confirmation' => 'test-password',
+        ])->assertNotFound();
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+        $this->get('/login')->assertOk()->assertDontSee('/register');
+        $this->get('/password/reset')->assertOk()->assertSeeText('Enter your email address');
+    }
+
+    public function test_operator_can_still_create_an_account_from_users(): void
+    {
+        $this->actingAs($this->operator());
+        $this->get('/dashboard/user/create')->assertOk()->assertSeeText('Confirm password');
+        $this->post('/dashboard/user/create', [
+            'name' => 'Reader',
+            'email' => 'reader@example.org',
+            'profile' => 2,
+            'password' => 'test-password',
+            'password_confirmation' => 'test-password',
+        ])->assertRedirect(route('users.index'))->assertSessionHas('message', 'User created.');
+        $this->assertDatabaseHas('users', ['email' => 'reader@example.org', 'profile' => 2]);
+    }
+
+    public function test_login_keeps_the_gateway_prefix_and_requests_only_the_block_height(): void
+    {
+        // The gateway removes the prefix from the request path, but public URLs must retain it.
+        $root = 'http://gateway.test:18081/admin';
+        URL::forceRootUrl($root);
+        $this->withHeaders([
+            'X-Forwarded-Host' => 'gateway.test:18081',
+            'X-Forwarded-Port' => '18081',
+            'X-Forwarded-Proto' => 'http',
+            'X-Forwarded-Prefix' => '/admin',
+        ]);
+        $user = $this->operator();
+        Http::fake(['*' => Http::response(['result' => '0x400'])]);
+
+        $this->get('http://internal.test/login')->assertOk()
+            ->assertSee('lang="en"', false)
+            ->assertSee('action="' . $root . '/login"', false)
+            ->assertSeeText('Password')->assertSeeText('Sign In')
+            ->assertSee('Signing in…')->assertDontSee('Senha');
+
+        // Use the token from the rendered form with the real CSRF middleware enabled.
+        $this->app['env'] = 'local';
+        $this->post('http://internal.test/login', [
+            '_token' => session()->token(),
+            'email' => $user->email, 'password' => 'test-password',
+        ])->assertRedirect($root . '/dashboard');
+        $this->assertAuthenticatedAs($user);
+        $this->get('http://internal.test/dashboard')->assertOk()
+            ->assertSeeText('1,024')->assertSee($root . '/dashboard/workers');
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->url() === 'http://rpc.test'
+            && $request['method'] === 'eth_blockNumber');
+        $this->get('http://internal.test/login')->assertRedirect($root . '/dashboard');
+    }
+
+    public function test_login_restores_the_original_page_on_the_public_gateway(): void
+    {
+        $root = 'https://gateway.test/operations';
+        URL::forceRootUrl($root);
+        URL::forceScheme('https');
+        $this->withHeaders([
+            'X-Forwarded-Host' => 'gateway.test',
+            'X-Forwarded-Port' => '80',
+            'X-Forwarded-Proto' => 'http',
+            'X-Forwarded-Prefix' => '/operations',
+        ]);
+        $path = '/dashboard/users?s=Test%20User';
+        $user = $this->operator();
+        $this->get('http://internal.test' . $path)->assertRedirect($root . '/login');
+        $this->post('http://internal.test/login', [
+            'email' => $user->email, 'password' => 'test-password',
+        ])->assertRedirect($root . $path);
+    }
+
+    public function test_guest_json_request_does_not_replace_the_browser_destination(): void
+    {
+        $this->get('/dashboard/settings')->assertRedirect(route('login'));
+        $this->getJson('/dashboard/workers/api-data')
+            ->assertUnauthorized()->assertSessionHas('url.intended', route('settings.index'));
+    }
+
+    public function test_expired_login_form_returns_a_safe_link_without_resubmitting(): void
+    {
+        // Laravel bypasses CSRF verification in the testing environment.
+        $this->app['env'] = 'local';
+        $this->post('/login', ['_token' => 'expired'])
+            ->assertStatus(419)->assertSee(route('login'))->assertSeeText('Return to sign-in');
+        $this->assertGuest();
+    }
+
+    public function test_rpc_error_does_not_prevent_access_or_show_a_false_height(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['code' => -32603]])]);
+        $this->actingAs($this->operator())->get('/dashboard')
+            ->assertOk()->assertViewHas('blockNumber', 'Unavailable');
+    }
+
+    public function test_profile_and_user_pages_have_english_labels(): void
+    {
+        $user = $this->operator();
+        $this->actingAs($user);
+        $this->get('/dashboard/settings')->assertOk()
+            ->assertSeeText('Last sign-in')->assertSeeText('Never')
+            ->assertSeeText('Choose profile picture')->assertSeeText('Delete this item?')
+            ->assertDontSee('pt-BR');
+        $this->get('/dashboard/user/edit/' . $user->id)->assertOk()
+            ->assertSeeText('Confirm password')->assertSeeText('Basic information');
+        $this->get('/dashboard/users?s=absent')->assertOk()->assertSeeText('No users found.');
+    }
+}

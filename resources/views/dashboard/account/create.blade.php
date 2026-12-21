@@ -30,7 +30,7 @@
                             @isset($title)
                                 {{ $title }}
                             @else
-                                account Information
+                                Account information
                             @endisset
                         </h3>
                     </div>

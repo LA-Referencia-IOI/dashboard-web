@@ -52,8 +52,8 @@ on the loopback gateway, i.e. `http://localhost/admin/`). The gateway forwards
 the standard proxy headers and sets `X-Forwarded-Prefix` to the public mount
 path. The application's `TrustProxies` middleware (`app/Http/Middleware/TrustProxies.php`)
 trusts all proxies and all `X-Forwarded-*` headers — including
-`HEADER_X_FORWARDED_PREFIX` — so Laravel generates absolute URLs, redirects and
-session cookies under the public prefix. The renderer pins `APP_URL` and
+`HEADER_X_FORWARDED_PREFIX` — but Laravel 8 can drop the prefix when saving a guest destination.
+The exception handler builds the return URL from the configured public root. The renderer pins `APP_URL` and
 `ASSET_URL` to the public gateway URL and keeps the upstream cookie path at `/`
 (nginx rewrites the cookie path to the public path with `proxy_cookie_path`).
 The container is intentionally HTTP-only; TLS terminates at the edge proxy.
@@ -97,6 +97,10 @@ The administrator menu links the **dARK Liveness** page (route
   renders a disabled "Not configured" button.
 
 ### Authentication and exposure
+
+The Dashboard uses English. Self-registration is disabled. Use **Users → New User**
+to create accounts. Review the [profile matrix and open findings](docs/dashboard-review.md)
+before granting access. All three profiles can currently manage users.
 
 The `dashboard/*` route group uses Laravel's `auth` middleware. User profiles
 control parts of the interface, but hiding a menu item does not itself enforce a

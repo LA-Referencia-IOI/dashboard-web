@@ -23,7 +23,7 @@ class ImageController extends Controller
         if (Auth::user()->id != $request['userId']) {
             return redirect()
                 ->back()
-                ->with(['message' => 'Você não tem permissão para fazer está ação.', 'code' => 'danger']);
+                ->with(['message' => 'You do not have permission to change this picture.', 'code' => 'danger']);
         }
 
         $image = $this->imageRep->saveOrUpdate($request);
@@ -53,7 +53,7 @@ class ImageController extends Controller
         ) {
             return redirect()
                 ->back()
-                ->with(['message' => 'Você não tem permissão para excluir está imagem.', 'code' => 'danger']);
+                ->with(['message' => 'You do not have permission to delete this picture.', 'code' => 'danger']);
         }
 
         $file->delete();
@@ -63,11 +63,11 @@ class ImageController extends Controller
 
             return redirect()
                 ->back()
-                ->with(['message' => 'Imagem excluída com sucesso.', 'code' => 'success']);
+                ->with(['message' => 'Profile picture deleted.', 'code' => 'success']);
         } else {
             return redirect()
                 ->back()
-                ->with(['message' => 'Erro ao excluir imagem. Tente novamente!', 'code' => 'danger']);
+                ->with(['message' => 'Could not delete the picture. Please try again.', 'code' => 'danger']);
         }
     }
 }

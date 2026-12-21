@@ -37,16 +37,7 @@
                     <!-- /.box-header -->
                     <div class="box-body">
                         <h6 class="heading-small text-muted mb-4">
-                            Attention!
-                            <br>
-                            <br>
-
-                            @if (config('seed.username') == 'email')
-                                You are on the user edit page. Only Email and Name fields are mandatory.
-                            @else
-                                You are on the user edit page. Only Phone and Name fields are mandatory.
-                            @endif
-
+                            Name and email are required.
                         </h6>
                         @include('dashboard.user.partials.form', [
                             'showPasswordTip' => true

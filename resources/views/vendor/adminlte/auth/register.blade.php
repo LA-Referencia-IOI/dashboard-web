@@ -34,7 +34,7 @@
                     {!! config('adminlte.logo', '<b>Admin</b>LTE') !!}
                 </div>
             </div>
-            <p class="login-card-description text-center">Informe suas credências para se cadastrar</p>
+            <p class="login-card-description text-center">Create your account</p>
             <form action="{{ $register_url }}" method="post">
                 @csrf
                 <div class="form-group">

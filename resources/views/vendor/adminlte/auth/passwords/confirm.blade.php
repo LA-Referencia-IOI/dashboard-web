@@ -34,7 +34,7 @@
             </div>
             <p class="login-card-description text-center">
                 {{ isset(Auth::user()->name) ? Auth::user()->name : Auth::user()->email }}</p>
-            <p class="login-card-description text-center text-muted">Informe sua senha para entrar</p>
+            <p class="login-card-description text-center text-muted">Enter your password to continue</p>
             <form action="{{ route('password.confirm') }}" method="post">
                 @csrf
                 <div class="form-group mb-4">

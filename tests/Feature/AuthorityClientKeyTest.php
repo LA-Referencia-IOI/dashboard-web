@@ -31,6 +31,8 @@ class AuthorityClientKeyTest extends TestCase
         // Exercise the real migration against an existing authority table.
         require_once database_path('migrations/2026_10_10_000001_add_client_public_key_to_authorities.php');
         (new \AddClientPublicKeyToAuthorities)->up();
+        require_once database_path('migrations/2026_10_11_000001_add_creation_request_key_to_authorities.php');
+        (new \AddCreationRequestKeyToAuthorities)->up();
         Schema::create('naans', function (Blueprint $table) { $table->id(); });
         Schema::create('authority_naan', function (Blueprint $table) {
             $table->uuid('authority_id'); $table->unsignedBigInteger('naan_id'); $table->timestamps();
@@ -56,11 +58,16 @@ class AuthorityClientKeyTest extends TestCase
         return Authority::create(array_merge(['name' => 'Example', 'responsible' => 'Operator', 'email' => 'operator@example.org'], $extra));
     }
 
+    private function creationToken(): string
+    {
+        return $this->get(route('authorities.create'))->assertOk()->viewData('creationToken');
+    }
+
     public function test_create_submits_key_and_only_validated_fields(): void
     {
         $key = base64_encode(str_repeat("\x07", 32));
         Http::fake(['*' => Http::response(['wallet_address' => '0xwallet', 'active' => true], 200)]);
-        $response = $this->post(route('authorities.store'), ['name' => 'Example', 'responsible' => 'Operator',
+        $response = $this->post(route('authorities.store'), ['creation_token' => $this->creationToken(), 'name' => 'Example', 'responsible' => 'Operator',
             'email' => 'operator@example.org', 'client_public_key' => $key, 'id' => 'injected', 'status' => 'disabled']);
         $authority = Authority::first();
         $response->assertRedirect(route('authorities.show', $authority->id));
@@ -74,7 +81,7 @@ class AuthorityClientKeyTest extends TestCase
     {
         $key = base64_encode(str_repeat("\x07", 32));
         Http::fake(['*' => Http::response(['error' => 'offline'], 503)]);
-        $this->post(route('authorities.store'), ['name' => 'Example', 'responsible' => 'Operator', 'email' => 'operator@example.org',
+        $this->post(route('authorities.store'), ['creation_token' => $this->creationToken(), 'name' => 'Example', 'responsible' => 'Operator', 'email' => 'operator@example.org',
             'client_public_key' => $key])->assertSessionHas('code', 'warning');
         $this->assertSame('pending', Authority::first()->status);
         $this->assertSame($key, Authority::first()->client_public_key);
@@ -109,7 +116,7 @@ class AuthorityClientKeyTest extends TestCase
     public function test_invalid_private_key_rejected_before_api_or_database_write(): void
     {
         Http::fake();
-        $this->post(route('authorities.store'), ['name' => 'Example', 'responsible' => 'Operator',
+        $this->post(route('authorities.store'), ['creation_token' => $this->creationToken(), 'name' => 'Example', 'responsible' => 'Operator',
             'email' => 'operator@example.org', 'client_public_key' => '-----BEGIN OPENSSH PRIVATE KEY-----'])
             ->assertSessionHasErrors('client_public_key');
         $this->assertSame(0, Authority::count());

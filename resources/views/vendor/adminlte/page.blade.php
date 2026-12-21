@@ -52,13 +52,13 @@
                 <div class="modal-body">
                     <div class="py-3 text-center">
                         <i class="fa fa-bell fa-3x"></i>
-                        <h4 class="heading mt-4">Deseja excluir este item?</h4>
-                        <p>Atenção! Essa ação não poderá ser desfeita.</p>
+                        <h4 class="heading mt-4">Delete this item?</h4>
+                        <p>This action cannot be undone.</p>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="submit" class="btn btn-danger">Sim, quero excluir!</button>
-                    <button type="button" class="btn btn-default" data-dismiss="modal">NÃO</button>
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
                 </div>
             </div>
         </div>

@@ -55,22 +55,14 @@ class User extends Authenticatable
         }
     }
 
-    public function getLastLoginAtAttribute()
+    public function getLastLoginAtAttribute($value)
     {
-        // return $this->attributes['last_login_at'] != null
-        //     ? Carbon::parse($this->attributes['last_login_at'])->format('d/m/Y \à\s H:i:s')
-        //     : null;
-
-        return Carbon::parse($this->attributes['last_login_at'])->format('d/m/Y \à\s H:i:s') ?? null;
+        return $value ? Carbon::parse($value)->format('Y-m-d H:i:s') : 'Never';
     }
 
     public function getRegistration()
     {
-        // return $this->attributes['last_login_at'] != null
-        //     ? Carbon::parse($this->attributes['last_login_at'])->format('d/m/Y \à\s H:i:s')
-        //     : null;
-
-        return Carbon::parse($this->attributes['created_at'])->format('d/m/Y \à\s H:i:s') ?? null;
+        return optional($this->created_at)->format('Y-m-d H:i:s') ?? 'Unknown';
     }
 
     public function getIdFromProfilePicture()
@@ -100,10 +92,10 @@ class User extends Authenticatable
     {
         switch ($this->profile) {
             case 0:
-                return 'Administrador';
+                return 'Administrator';
 
             case 1:
-                return 'Institutuion';
+                return 'Institution';
 
             case 2:
                 return 'User';

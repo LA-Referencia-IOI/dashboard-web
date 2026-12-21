@@ -1,6 +1,6 @@
 
 
-<h6 class="heading-small text-muted">Basics informations</h6>
+<h6 class="heading-small text-muted">Basic information</h6>
 <div class="row">
     <div class="col-md-6">
         <div class="form-group">

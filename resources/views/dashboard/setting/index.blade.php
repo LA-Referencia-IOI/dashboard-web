@@ -22,7 +22,7 @@
                         </li>
                         <li class="nav-item">
                             <a href="#" class="nav-link">
-                                Último acesso <span class="float-right">{{ Auth::user()->last_login_at }}</span>
+                                Last sign-in <span class="float-right">{{ Auth::user()->last_login_at }}</span>
                             </a>
                         </li>
                     </ul>
@@ -37,13 +37,12 @@
                         <div class="row">
                             <div class="{{ Auth::user()->getIdFromProfilePicture() ? 'col-md-9' : 'col-md-12' }}">
                                 <label class="btn btn-custom btn-block" for="fileUser" data-toggle="tooltip"
-                                    data-placement="left" title="Resolução ideal: 800x800">Escolher imagem do
-                                    perfil</label>
+                                    data-placement="left" title="Recommended size: 800 × 800 pixels">Choose profile picture</label>
                             </div>
                             <div class="col-md-3">
                                 @if (Auth::user()->getIdFromProfilePicture())
                                     <label class="btn btn-danger btn-block" data-toggle="tooltip" data-placement="right"
-                                        title="Excluir imagem"
+                                        title="Delete profile picture"
                                         onclick="confirmDelete({{ Auth::user()->id }}, '{{ route('image.destroy', ['file' => Auth::user()->getIdFromProfilePicture()]) }}', 'User')"><i
                                             class="fa fa-trash"></i></label>
                                 @endif
@@ -64,7 +63,7 @@
             @if ($errors->any())
                 <div class="alert alert-danger alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
-                    <h5><i class="icon fas fa-ban"></i> Atenção!</h5>
+                    <h5><i class="icon fas fa-ban"></i> Attention!</h5>
                     <ul class="mb-0">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -74,7 +73,7 @@
             @endif
             <div class="card card-default">
                 <div class="card-header">
-                    <h3 class="card-title">Informações do Perfil</h3>
+                    <h3 class="card-title">Profile information</h3>
                 </div>
                 {{ Form::model(Auth::user(), ['route' => ['settings.update', Auth::user()->id], 'method' => 'PUT', 'role' => 'form']) }}
                 <div class="card-body">
@@ -83,7 +82,7 @@
                     ])
                 </div>
                 <div class="card-footer">
-                    <button type="submit" class="btn btn-custom">Salvar dados</button>
+                    <button type="submit" class="btn btn-custom">Save changes</button>
                 </div>
                 {{ Form::close() }}
             </div>

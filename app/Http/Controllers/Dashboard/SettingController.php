@@ -47,11 +47,11 @@ class SettingController extends Controller
         if ($user) {
             return redirect()
                 ->route('settings.index')
-                ->with(['message' => 'Edição realizada com sucesso.', 'code' => 'success']);
+                ->with(['message' => 'Changes saved.', 'code' => 'success']);
         } else {
             return redirect()
                 ->route('settings.index')
-                ->with(['message' => 'Erro ao editar. Tente novamente!', 'code' => 'danger']);
+                ->with(['message' => 'Could not save your changes. Please try again.', 'code' => 'danger']);
         }
     }
 
@@ -72,9 +72,9 @@ class SettingController extends Controller
         );
 
         if ($setting) {
-            return response()->json(['message' => 'Configurações do menu salvas com sucesso.']);
+            return response()->json(['message' => 'Menu settings saved.']);
         } else {
-            return response()->json(['message' => 'Erro ao salvar as configurações do menu.'], 500);
+            return response()->json(['message' => 'Could not save the menu settings.'], 500);
         }
     }
 }

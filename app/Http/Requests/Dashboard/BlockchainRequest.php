@@ -40,7 +40,7 @@ class BlockchainRequest extends FormRequest
             'status' => 'Status',
             'local' => 'Local',
             'type' => 'Type',
-            'number_nodes' => 'Nº nodes',
+            'number_nodes' => 'Number of nodes',
             'institution_id' => 'Institution ID'
         ];
     }

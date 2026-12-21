@@ -45,12 +45,9 @@ local entity relationships.
 
 ## Authentication and external calls
 
-The Dashboard uses Laravel's session guard. `Auth::routes()` registers the
-framework authentication routes, including registration; access to those routes
-must be considered when configuring the gateway. User profile values affect
-interface presentation, but the common Dashboard route group enforces `auth`,
-not a general profile-based authorization policy. Check the relevant route and
-controller before treating a profile-specific menu as an authorization boundary.
+The Dashboard uses Laravel's session guard. Public self-registration is
+disabled. Authenticated users can still reach user management. Review the
+[current profile matrix](dashboard-review.md) before granting access.
 The seeded example accounts must be changed or disabled before exposure.
 
 Admin requests in `AdminAuthorityApi` use Laravel's HTTP client and do not

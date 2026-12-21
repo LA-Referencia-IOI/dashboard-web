@@ -22,7 +22,7 @@
                     {!! config('adminlte.logo', '<b>Admin</b>LTE') !!}
                 </div>
             </div>
-            <p class="login-card-description text-center">Informe sua nova senha</p>
+            <p class="login-card-description text-center">Enter your new password</p>
             <form action="{{ $password_reset_url }}" method="post">
                 @csrf
                 <input type="hidden" name="token" value="{{ $token }}">

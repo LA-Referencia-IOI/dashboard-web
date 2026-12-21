@@ -1,6 +1,6 @@
 
 
-<h6 class="heading-small text-muted">Basics informations</h6>
+<h6 class="heading-small text-muted">Basic information</h6>
 <div class="row">
     <div class="col-md-6">
         <div class="form-group">
@@ -48,7 +48,7 @@
     </div>
     <div class="col-md-2">
         <div class="form-group">
-            {{ Form::label('sholder', 'Sholder') }}
+            {{ Form::label('sholder', 'Shoulder') }}
             {{ Form::text(
                 'sholder',
                 old('sholder', $account->sholder ?? null),

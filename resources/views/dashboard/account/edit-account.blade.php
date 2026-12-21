@@ -12,7 +12,7 @@
         @endif
         @if ($errors->any())
             <div class="alert alert-danger">
-                <strong>Atenção!</strong>
+                <strong>Attention!</strong>
                 <ul>
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -23,14 +23,14 @@
         {{ Form::model($account, ['route' => ['accounts.update', $account->id], 'method' => 'PUT']) }}
             <div class="card-body">
                 <h6 class="heading-small text-muted mb-4">
-                    <strong>Atenção!</strong>
+                    <strong>Attention!</strong>
                     <br>
-                    Todos os campos obrigatórios.
+                    All fields are required.
                 </h6>
                 @include('dashboard.account.partials.form-account')
             </div>
             <div class="card-footer">
-                {{ Form::submit('Salvar dados', ['class' => 'btn btn-custom']) }}
+                {{ Form::submit('Save changes', ['class' => 'btn btn-custom']) }}
             </div>
         {{ Form::close() }}  
     </div>
