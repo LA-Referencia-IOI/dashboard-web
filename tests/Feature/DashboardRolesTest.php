@@ -366,21 +366,39 @@ class DashboardRolesTest extends TestCase
         }
     }
 
+    public function test_institution_access_check_is_not_registered(): void
+    {
+        // A 404 alone could also be a rejection by a credential handler.
+        $this->assertFalse(Route::has('networks.checking_acess'));
+        $this->getJson('/api/network-checking-acess?id=1&code=example')->assertNotFound();
+        $this->actingAs($this->account(0));
+        $this->getJson('/api/network-checking-acess?id=1&code=example')->assertNotFound();
+        Http::assertNothingSent();
+    }
+
     public function test_operator_can_manage_institutions_under_existing_authorities_only(): void
     {
         $authority = Authority::create(['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org']);
         $this->actingAs($this->account(3));
         $this->get('/dashboard/authority/' . $authority->id)->assertOk()->assertSeeText('New institution');
-        $this->get('/dashboard/institution/create?authority_id=' . $authority->id)->assertOk();
+        $this->get('/dashboard/institution/create?authority_id=' . $authority->id)->assertOk()
+            ->assertDontSee('numberNodes')->assertDontSee('typeNodes');
         $data = ['name' => 'Library', 'type' => '2', 'latitude' => '0', 'longitude' => '0',
             'responsible' => 'Contact', 'email' => 'library@example.org'];
         $this->postJson('/dashboard/institution/create', $data)->assertStatus(422);
         $this->post('/dashboard/institution/create', $data + ['authority_id' => $authority->id])->assertRedirect();
         $institution = Institution::firstOrFail();
         $this->get('/dashboard/institutions')->assertOk()->assertSeeText('Library');
+        $nodes = ['numberNodes' => '3', 'typeNodes' => '1', 'detailsNodes' => 'sample'];
+        DB::table('institutions')->where('id', $institution->id)->update($nodes);
+        $this->get('/dashboard/institution/edit/' . $institution->id)->assertOk()
+            ->assertDontSee('numberNodes')->assertDontSee('typeNodes')->assertDontSee('detailsNodes');
+
         $data['name'] = 'Library updated';
-        $this->put('/dashboard/institution/' . $institution->id, $data + ['authority_id' => 'invalid'])->assertRedirect();
-        $this->assertDatabaseHas('institutions', ['name' => 'Library updated', 'authority_id' => $authority->id]);
+        $this->put('/dashboard/institution/' . $institution->id, $data + [
+            'authority_id' => 'invalid', 'numberNodes' => '9', 'typeNodes' => '2', 'detailsNodes' => 'changed',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('institutions', $nodes + ['name' => 'Library updated', 'authority_id' => $authority->id]);
         $this->deleteJson('/dashboard/institution/destroy/' . $institution->id)->assertForbidden();
         $this->assertDatabaseCount('authorities', 1);
         Http::assertNothingSent();

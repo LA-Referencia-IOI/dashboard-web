@@ -173,11 +173,18 @@ exposes worker diagnostics to administrators and operators. Tests verify
 that requests for log and backup endpoints return 404 for every profile
 without sending external requests.
 
+## Institution access
+
+The Dashboard uses session authentication and global roles. Institution
+forms accept registry and contact details. Editing contact information
+preserves the assigned authority and leaves stored node fields untouched.
+The deployer controls network membership. Minter validates authority
+signatures independently of the Dashboard session.
+
 ## Other findings for a separate change
 
 | Area | Finding and follow-up |
 | --- | --- |
-| Network | The network-check API returns HTTP 404 even on its success branch. |
 | Maintainability | Menu entries live in both configuration and the event provider. Form templates retain unrelated legacy branches. Consolidate only after deciding which actions to keep. |
 
 ## Verification scope

@@ -84,36 +84,3 @@
         </div>
     </div>
 </div>
-
-<!-- <h6 class="heading-small text-muted mb-2 mt-3">Node Configuration</h6>
-<div class="row">
-    <div class="col-md-6">
-        <div class="form-group">
-            {{ Form::label('numberNodes', 'Number of Nodes') }}
-            {{ Form::text('numberNodes', null, ['class' => 'form-control']) }}
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            {{ Form::label('typeNodes', 'Node Type') }}
-            {{ Form::select('typeNodes', [
-                '0' => 'Main dARK',
-                '1' => 'External Node in Main dARK',
-                '2' => 'Network Partner',
-                '3' => 'External Node in Network Partner',
-            ], null, ['class' => 'form-control']) }}
-        </div>
-    </div>
-</div>
-
-<div class="row">
-    <div class="col-md-6">
-        <div class="form-group">
-            {{ Form::label('status', 'Status') }}
-            {{ Form::select('status', [
-                '0' => 'Enabled',
-                '1' => 'Disabled',
-            ], null, ['class' => 'form-control']) }}
-        </div>
-    </div>
-</div> -->

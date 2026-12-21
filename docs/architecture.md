@@ -20,7 +20,8 @@ flowchart LR
 ```
 
 `routes/web.php` groups Dashboard routes under `/dashboard` and Laravel's
-`auth` middleware. `routes/api.php` exposes a separate network-check route.
+`auth` middleware. Institution forms manage contact and registry details.
+The deployer inventory defines the nodes and their network connections.
 The edge prefix is deployment-specific; for example, the gateway may publish
 `/dashboard` beneath `/admin/`. `TrustProxies` trusts forwarded headers from
 all proxies, so network policy must restrict direct access to the application.

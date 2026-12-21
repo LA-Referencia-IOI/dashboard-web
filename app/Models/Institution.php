@@ -24,9 +24,6 @@ class Institution extends Model
         'country',
         'city',
         'state',
-        'numberNodes',
-        'typeNodes',
-        'detailsNodes',
         'status',
         'description',
     ];
@@ -39,22 +36,6 @@ class Institution extends Model
     public function getTypeAlias()
     {
         return InstitutionType::getDescription($this->type);
-    }
-
-    public function getTypeNodes()
-    {
-        switch ($this->typeNodes) {
-            case 0:
-                return '<span class="badge badge-success">Main dARK</span>';
-            case 1:
-                return '<span class="badge badge-success">External Node in Main dARK</span>';
-            case 2:
-                return '<span class="badge badge-info">Network Partner</span>';
-            case 3:
-                return '<span class="badge badge-info">External Node in Network Partner</span>';
-            default:
-                return 'Undefined';
-        }
     }
 
     public function getStatus()
