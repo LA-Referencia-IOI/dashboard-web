@@ -31,6 +31,56 @@ class AdminAuthorityApi
         return Http::acceptJson()->timeout(5)->get($this->url('authority/' . rawurlencode($uuid)));
     }
 
+    public function fund(string $uuid, float $amount)
+    {
+        // Never follow a redirect or automatically retry a money transfer.
+        return Http::acceptJson()->withoutRedirecting()->timeout(120)->post(
+            $this->url('authority/' . rawurlencode($uuid) . '/fund'),
+            ['amount_eth' => $amount]
+        );
+    }
+
+    public function walletBalance(string $uuid): ?array
+    {
+        try {
+            $response = Http::acceptJson()->withoutRedirecting()->timeout(5)->get(
+                $this->url('authority/' . rawurlencode($uuid) . '/balance')
+            );
+        } catch (RuntimeException | ConnectionException $error) {
+            return null;
+        }
+
+        $address = $response->json('wallet_address');
+        $balance = $response->json('balance_eth');
+        if (!$response->ok() || $response->json('status') === 'error' || $response->json('uuid') !== $uuid
+            || !is_string($address)
+            || trim($address) === '' || !self::validBalance($balance)) {
+            return null;
+        }
+        return ['wallet_address' => $address, 'balance' => (float) $balance];
+    }
+
+    public function masterBalance(): ?float
+    {
+        try {
+            $response = Http::acceptJson()->withoutRedirecting()->timeout(5)->get($this->url('status'));
+        } catch (RuntimeException | ConnectionException $error) {
+            return null;
+        }
+
+        $balance = $response->json('admin_balance_eth');
+        if (!$response->ok() || $response->json('status') === 'error'
+            || $response->json('blockchain_connected') !== true || !self::validBalance($balance)) {
+            return null;
+        }
+        return (float) $balance;
+    }
+
+    public static function validBalance($value): bool
+    {
+        return is_numeric($value) && is_finite((float) $value) && (float) $value >= 0;
+    }
+
     /** An unavailable registry must never be treated as an empty list. */
     public function authorizedNaans(string $uuid): ?array
     {

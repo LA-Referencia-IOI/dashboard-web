@@ -105,13 +105,8 @@
                 url: authorityUrl(authorityApiDataUrl, uuid),
                 type: 'GET',
                 success: function(response) {
-                    if (response.error) {
-                        tdNaans.html('<span class="text-danger" title="' + response.error + '">?</span>');
-                        tdBalance.html('<span class="text-muted">' + response.balance + ' <i class="fas fa-exclamation-triangle text-warning" title="' + response.error + '"></i></span>');
-                    } else {
-                        tdNaans.html('<span class="badge badge-dark">' + response.naans_count + '</span>');
-                        tdBalance.html('<strong>' + response.balance + '</strong>');
-                    }
+                    tdNaans.empty().append($('<span class="badge badge-dark">').text(response.naans_count));
+                    tdBalance.empty().append($('<strong>').text(response.balance));
                 },
                 error: function() {
                     tdNaans.html('<span class="text-danger">Error</span>');

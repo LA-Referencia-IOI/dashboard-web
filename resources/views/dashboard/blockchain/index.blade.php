@@ -185,7 +185,9 @@
                 url: '{{ route("blockchains.masterWalletData") }}',
                 type: 'GET',
                 success: function(response) {
-                    $('#masterBalanceBadge').text(response.current_balance);
+                    const available = response.current_balance !== 'Unavailable';
+                    $('#masterBalanceBadge').text(response.current_balance)
+                        .toggleClass('badge-success', available).toggleClass('badge-secondary', !available);
                     renderMasterChart(response.labels, response.data);
                 },
                 error: function() {

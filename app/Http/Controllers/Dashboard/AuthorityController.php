@@ -7,11 +7,9 @@ use App\Http\Requests\Dashboard\AuthorityRequest;
 use App\Models\Authority;
 use App\Models\Naan;
 use App\Services\NaanAuthorization;
-use App\Models\AuthorityBalanceHistory;
 use App\Models\WalletTransfer;
 use App\Services\AdminAuthorityApi;
 use App\Support\Ed25519PublicKey;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use Illuminate\Database\QueryException;
@@ -104,7 +102,9 @@ class AuthorityController extends Controller
                 return ['message' => 'Authority saved locally. Blockchain registration could not be confirmed. Retry registration from this page.', 'code' => 'warning'];
             }
             $authority->wallet_address = $response->json('wallet_address');
-            $authority->balance = $response->json('balance_eth') ?? 0;
+            if (AdminAuthorityApi::validBalance($response->json('balance_eth'))) {
+                $authority->balance = $response->json('balance_eth');
+            }
             $authority->status = $response->json('active') ? 'active' : 'disabled';
             $authority->save();
             return ['message' => 'Authority registration confirmed. Check Minter access below for the current public key.', 'code' => 'success'];
@@ -283,58 +283,29 @@ class AuthorityController extends Controller
         }
     }
 
-    public function apiData(Authority $authority)
+    public function apiData(Authority $authority, AdminAuthorityApi $api)
     {
-        $adminApiUrl = rtrim((string) config('services.dark.admin_api_url'), '/');
-        if (!$adminApiUrl) {
-            return response()->json(['error' => 'API not configured'], 500);
-        }
+        // Permission and balance reads can fail independently.
+        $naans = $api->authorizedNaans($authority->id);
+        $wallet = $api->walletBalance($authority->id);
 
-        try {
-            $naans = app(AdminAuthorityApi::class)->authorizedNaans($authority->id);
-            $balanceResponse = Http::timeout(5)->get($adminApiUrl . '/api/v1/admin/authority/' . $authority->id . '/balance');
-
-            $balance = $authority->balance;
-            $wallet = $authority->wallet_address;
-
-            if ($balanceResponse->successful()) {
-                $balance = $balanceResponse->json('balance_eth') ?? $balance;
-                $wallet = $balanceResponse->json('wallet_address') ?: $wallet;
-
-                // Read-only visits must not persist wallet details or balance snapshots.
-                if (auth()->user()->can('administer-dashboard')) {
-                    $authority->balance = $balance;
-                    $authority->wallet_address = $wallet;
-                    $authority->save();
-
-                    // Snapshot for history if changed or first time
-                    $lastHistory = $authority->balanceHistories()->latest()->first();
-                    if (!$lastHistory || $lastHistory->balance != $balance) {
-                        $authority->balanceHistories()->create(['balance' => $balance]);
-                    }
-                }
+        if ($wallet !== null && auth()->user()->can('administer-dashboard')) {
+            $authority->fill($wallet)->save();
+            $last = $authority->balanceHistories()->latest('id')->first();
+            if (!$last || $last->balance != $wallet['balance']) {
+                $authority->balanceHistories()->create(['balance' => $wallet['balance']]);
             }
-
-            return response()->json([
-                'naans_count' => $naans === null ? 'Unavailable' : count($naans),
-                'naans' => $naans,
-                'balance' => number_format((float)$balance, 4) . ' dark',
-                'wallet_address' => $wallet,
-            ]);
-
-        } catch (\Throwable $th) {
-            // Fallback to local DB if API fails
-            return response()->json([
-                'naans_count' => 'Unavailable',
-                'naans' => null,
-                'balance' => number_format((float)$authority->balance, 4) . ' dark',
-                'wallet_address' => $authority->wallet_address,
-                'error' => 'API Offline'
-            ]);
         }
+
+        return response()->json([
+            'naans_count' => $naans === null ? 'Unavailable' : count($naans),
+            'naans' => $naans,
+            'balance' => $wallet === null ? 'Unavailable' : number_format($wallet['balance'], 4) . ' dark',
+            'wallet_address' => $wallet['wallet_address'] ?? $authority->wallet_address,
+        ]);
     }
 
-    public function fund(\Illuminate\Http\Request $request, Authority $authority)
+    public function fund(\Illuminate\Http\Request $request, Authority $authority, AdminAuthorityApi $api)
     {
         $reply = function (array $payload, int $status = 200) use ($request, $authority) {
             if ($request->expectsJson()) {
@@ -349,42 +320,47 @@ class AuthorityController extends Controller
             'amount' => 'required|numeric|min:0.0001'
         ]);
 
-        $adminApiUrl = env('ADMIN_API_BASE_URL');
-        if (!$adminApiUrl) {
+        if (trim((string) config('services.dark.admin_api_url')) === '') {
             return $reply(['success' => false, 'message' => 'Admin API not configured.'], 500);
         }
 
+        $unconfirmed = [
+            'success' => false,
+            'message' => 'Transfer unconfirmed. Verify the transaction on chain before sending any more funds.',
+        ];
         try {
-            $response = Http::timeout(120)->post($adminApiUrl . '/api/v1/admin/authority/' . $authority->id . '/fund', [
-                'amount_eth' => (float) $request->amount
+            $response = $api->fund($authority->id, (float) $request->amount);
+        } catch (\Exception $error) {
+            return $reply($unconfirmed, 503);
+        }
+
+        // Funding always produces a transaction. Other Admin operations may
+        // legitimately report success without a hash when already applied.
+        $hash = $response->json('transaction_hash');
+        if (!$response->ok() || $response->json('status') !== 'success'
+            || !is_string($hash) || !preg_match('/\A(?:0x)?[a-f0-9]{64}\z/i', $hash)) {
+            return $reply($unconfirmed, $response->failed() ? $response->status() : 502);
+        }
+
+        try {
+            WalletTransfer::create([
+                'authority_id' => $authority->id,
+                'amount' => (float) $request->amount,
+                'tx_hash' => $hash,
             ]);
-
-            if ($response->successful()) {
-                // Log the transfer
-                WalletTransfer::create([
-                    'authority_id' => $authority->id,
-                    'amount' => (float) $request->amount,
-                    'tx_hash' => $response->json('transaction_hash')
-                ]);
-
-                return $reply([
-                    'success' => true, 
-                    'message' => 'Successfully injected ' . $request->amount . ' dark.',
-                    'tx_hash' => $response->json('transaction_hash')
-                ]);
-            }
-
+        } catch (QueryException $error) {
             return $reply([
-                'success' => false, 
-                'message' => 'Failed to fund wallet: ' . $response->body()
-            ], $response->status());
-
-        } catch (\Throwable $th) {
-            return $reply([
-                'success' => false, 
-                'message' => 'The transfer could not be confirmed. Check the balance and transfer status before retrying.'
+                'success' => false,
+                'message' => "Transfer confirmed on chain but not recorded locally. Do not resend. Transaction $hash",
+                'tx_hash' => $hash,
             ], 500);
         }
+
+        return $reply([
+            'success' => true,
+            'message' => 'Successfully injected ' . $request->amount . ' dark.',
+            'tx_hash' => $hash,
+        ]);
     }
 
     public function authorizeNaan(\Illuminate\Http\Request $request, Authority $authority, NaanAuthorization $authorization)
@@ -413,12 +389,6 @@ class AuthorityController extends Controller
         foreach ($histories as $history) {
             $labels[] = $history->created_at->format('d/m H:i:s');
             $data[] = $history->balance;
-        }
-
-        // If no history, show current balance as a single point
-        if (count($data) === 0) {
-            $labels[] = now()->format('d/m H:i:s');
-            $data[] = $authority->balance ?? 0;
         }
 
         return response()->json([

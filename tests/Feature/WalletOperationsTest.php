@@ -1,0 +1,158 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Authority;
+use App\Models\MasterBalanceHistory;
+use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class WalletOperationsTest extends TestCase
+{
+    private const MASTER = '/dashboard/blockchains/master-wallet-data';
+    private $authority;
+    private $url;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => ':memory:',
+            'services.dark.admin_api_url' => 'http://admin.test/',
+        ]);
+        $this->artisan('migrate')->assertExitCode(0);
+        $this->actingAs(User::create([
+            'profile' => 0, 'name' => 'Admin', 'email' => 'admin@example.org', 'password' => bcrypt('test'),
+        ]));
+        $this->authority = Authority::create([
+            'name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org',
+            'status' => 'active', 'wallet_address' => 'example-wallet', 'balance' => 12,
+        ]);
+        $this->url = '/dashboard/authority/' . $this->authority->id;
+    }
+
+    public function test_confirmed_funding_logs_the_receipt_for_browser_and_json_requests(): void
+    {
+        $first = '0x' . str_repeat('a', 64);
+        $second = str_repeat('b', 64);
+        Http::fakeSequence()->push(['status' => 'success', 'transaction_hash' => $first])
+            ->push(['status' => 'success', 'transaction_hash' => $second]);
+
+        $this->postJson($this->url . '/fund', ['amount' => '0.05'])->assertOk()
+            ->assertJson(['success' => true, 'tx_hash' => $first]);
+        $this->post($this->url . '/fund', ['amount' => '0.1'])->assertRedirect($this->url)
+            ->assertSessionHas('code', 'success');
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://admin.test/api/v1/admin/authority/' . $this->authority->id . '/fund'
+            && $request->data() === ['amount_eth' => 0.05]);
+        $this->assertDatabaseCount('wallet_transfers', 2);
+        $this->assertDatabaseHas('wallet_transfers', [
+            'authority_id' => $this->authority->id, 'amount' => 0.05, 'tx_hash' => $first,
+        ]);
+        $this->assertDatabaseHas('wallet_transfers', ['amount' => 0.1, 'tx_hash' => $second]);
+    }
+
+    public function invalidReceipts(): array
+    {
+        return [
+            'explicit error' => [200, ['status' => 'error', 'transaction_hash' => str_repeat('a', 64)], 502],
+            'no hash' => [200, ['status' => 'success', 'transaction_hash' => null], 502],
+            'bad hash' => [200, ['status' => 'success', 'transaction_hash' => 'abc'], 502],
+            'invalid JSON' => [200, 'not JSON', 502],
+            'accepted only' => [202, ['status' => 'success', 'transaction_hash' => str_repeat('b', 64)], 502],
+            'forbidden' => [403, ['detail' => 'internal error'], 403],
+            'unavailable' => [503, ['detail' => 'internal error'], 503],
+        ];
+    }
+
+    /** @dataProvider invalidReceipts */
+    public function test_no_unconfirmed_transfer_is_recorded(int $status, $body, int $expected): void
+    {
+        Http::fake(['*' => Http::response($body, $status)]);
+        $this->postJson($this->url . '/fund', ['amount' => 1])->assertStatus($expected)
+            ->assertJson(['success' => false])->assertDontSee('internal error');
+        Http::assertSentCount(1);
+        $this->assertDatabaseCount('wallet_transfers', 0);
+    }
+
+    public function test_lost_reply_is_not_replayed_or_recorded(): void
+    {
+        $calls = 0;
+        Http::fake(function () use (&$calls) {
+            $calls++;
+            throw new ConnectionException('internal timeout');
+        });
+        $this->post($this->url . '/fund', ['amount' => 1])->assertRedirect($this->url)
+            ->assertSessionHas('code', 'danger')
+            ->assertSessionHas('message', fn ($text) => str_contains($text, 'Verify the transaction on chain'));
+        $this->assertSame(1, $calls);
+        $this->assertDatabaseCount('wallet_transfers', 0);
+    }
+
+    public function test_local_write_failure_preserves_the_confirmed_hash_and_warns_against_resending(): void
+    {
+        $hash = str_repeat('a', 64);
+        Http::fake(['*' => Http::response(['status' => 'success', 'transaction_hash' => $hash])]);
+        DB::statement("CREATE TRIGGER reject_transfer BEFORE INSERT ON wallet_transfers
+            BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
+        $this->postJson($this->url . '/fund', ['amount' => 1])->assertStatus(500)
+            ->assertJson(['success' => false, 'tx_hash' => $hash])->assertSee('Do not resend');
+        Http::assertSentCount(1);
+        $this->assertDatabaseCount('wallet_transfers', 0);
+    }
+
+    public function test_invalid_amount_or_missing_configuration_never_sends_funds(): void
+    {
+        Http::fake();
+        $this->postJson($this->url . '/fund', ['amount' => 0])->assertStatus(422);
+        config(['services.dark.admin_api_url' => null]);
+        $this->postJson($this->url . '/fund', ['amount' => 1])->assertStatus(500);
+        $this->getJson(self::MASTER)->assertJson(['current_balance' => 'Unavailable', 'data' => []]);
+        Http::assertNothingSent();
+    }
+
+    public function test_master_wallet_distinguishes_zero_from_unavailable_and_preserves_history(): void
+    {
+        Http::fakeSequence()->push([], 503)
+            ->push(['blockchain_connected' => true, 'admin_balance_eth' => 12.5])
+            ->push(['blockchain_connected' => false, 'admin_balance_eth' => 0])
+            ->push(['status' => 'error', 'blockchain_connected' => true, 'admin_balance_eth' => 0])
+            ->push(['blockchain_connected' => true, 'admin_balance_eth' => 'bad'])
+            ->push(['blockchain_connected' => true, 'admin_balance_eth' => 0])
+            ->push(['blockchain_connected' => true, 'admin_balance_eth' => 0]);
+        $this->getJson(self::MASTER)->assertJson(['current_balance' => 'Unavailable', 'data' => [], 'labels' => []]);
+        $this->getJson(self::MASTER)->assertJsonPath('current_balance', '12.5000 dark');
+        for ($i = 0; $i < 3; $i++) {
+            $this->getJson(self::MASTER)->assertJsonPath('current_balance', 'Unavailable')->assertJsonCount(1, 'data');
+        }
+        for ($i = 0; $i < 2; $i++) {
+            $this->getJson(self::MASTER)->assertJsonPath('current_balance', '0.0000 dark')->assertJsonCount(2, 'data');
+        }
+        $this->assertSame([12.5, 0.0], MasterBalanceHistory::orderBy('id')->pluck('balance')->map(fn ($value) => (float) $value)->all());
+    }
+
+    public function test_authority_balance_failure_does_not_hide_naans_or_invent_samples(): void
+    {
+        $record = ['uuid' => $this->authority->id, 'naans' => ['01234']];
+        $wallet = ['uuid' => $this->authority->id, 'wallet_address' => 'example-wallet', 'balance_eth' => 0];
+        Http::fakeSequence()->push($record)->push([], 503)
+            ->push($record)->push(['uuid' => 'another'] + $wallet)
+            ->push($record)->push(['balance_eth' => null] + $wallet)
+            ->push([], 503)->push($wallet);
+        for ($i = 0; $i < 3; $i++) {
+            $this->getJson($this->url . '/api-data')->assertOk()
+                ->assertJson(['naans' => ['01234'], 'balance' => 'Unavailable']);
+        }
+        $this->assertEquals(12, $this->authority->fresh()->balance);
+        $this->getJson($this->url . '/balance-history')->assertExactJson(['labels' => [], 'data' => []]);
+        $this->getJson($this->url . '/api-data')->assertOk()
+            ->assertJson(['balance' => '0.0000 dark', 'naans' => null]);
+        $this->assertEquals(0, $this->authority->fresh()->balance);
+        $this->assertSame(1, $this->authority->balanceHistories()->count());
+    }
+}

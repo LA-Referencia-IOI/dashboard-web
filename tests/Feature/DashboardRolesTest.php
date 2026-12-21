@@ -25,7 +25,9 @@ class DashboardRolesTest extends TestCase
         ]);
         $this->artisan('migrate')->assertExitCode(0);
         Http::fake([
-            'http://admin.test/*/balance' => Http::response(['balance_eth' => '8.25', 'wallet_address' => 'example-wallet']),
+            'http://admin.test/*/balance' => fn ($request) => Http::response([
+                'uuid' => basename(dirname($request->url())), 'balance_eth' => '8.25', 'wallet_address' => 'example-wallet',
+            ]),
             '*' => Http::response([]),
         ]);
     }

@@ -111,7 +111,7 @@
         <div class="authority-panel-body">
             @if($authority->wallet_address || $authority->isRegistered())
                 <div class="authority-subheading">Current balance</div>
-                <p id="walletBalance">{{ $authority->balance ?? '0' }} dark</p>
+                <p id="walletBalance">{{ $authority->isRegistered() ? 'Loading…' : 'Unavailable' }}</p>
                 <i class="fas fa-spinner fa-spin text-muted" id="walletSpinner" style="display:none;"></i>
                 <div class="authority-subheading">Wallet address</div><p class="small"> <code id="walletAddress" style="overflow-wrap:anywhere">{{ $authority->wallet_address ?? 'Loading...' }}</code></p>
                 @can('administer-dashboard')
@@ -206,7 +206,7 @@
                     $('#walletSpinner, #naanSpinner').hide();
                     if (!response.error) {
                         $('#walletAddress').text(response.wallet_address || 'Not found');
-                        $('#walletBalance').html('<strong>' + response.balance + '</strong>');
+                        $('#walletBalance').text(response.balance);
 
                         const list = $('#walletNaans').empty();
                         if (!Array.isArray(response.naans)) {

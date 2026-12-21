@@ -177,8 +177,16 @@ NAAN IDs or numbers.
 Edit details belongs to Information; authorization belongs to Permissions;
 public key management belongs to Minter access; Add funds belongs to Balance.
 Funding uses an inline HTML form identifying the recipient and master wallet.
-It submits with CSRF protection and redirects to the authority; JSON callers
-retain the previous response format. Funding does not depend on SweetAlert.
+It submits once with CSRF protection and redirects to the authority. The
+Dashboard records a transfer only after Admin API reports success with a
+transaction hash. If the reply is lost, check the transaction on chain
+before deciding whether to submit again. A confirmed transfer with a
+local history error must not be sent again. Use the displayed hash to
+locate the receipt. The local ledger can be incomplete.
+
+Both wallet views show **Unavailable** when a live balance cannot be
+verified. Historical values remain in the charts. A confirmed zero reads
+**0.0000 dark**.
 The local delete action is no longer offered in the list. The existing backend
 route remains; blockchain retirement requires a separate lifecycle change.
 

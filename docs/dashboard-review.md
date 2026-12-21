@@ -102,6 +102,22 @@ The Dashboard no longer loads the legacy account relation. Historical
 backups accordingly. No migration runs as part of this change. Retain the
 existing migrations and `AccountType` enum for fresh database setup.
 
+## Wallet operations
+
+Only Administrators can fund authorities. The Dashboard submits one POST
+to Admin API without following redirects or retrying. It accepts HTTP 200
+with `status=success` and a 32-byte hexadecimal transaction hash, with or
+without the `0x` prefix. A lost or ambiguous reply leaves the transfer
+unconfirmed. Check the chain before any further attempt. A separate manual
+submission can send funds twice. If the local ledger write fails after
+confirmation, the error includes the transaction hash and warns against
+resending. This check relies on the Admin API receipt.
+
+Failed reads never create chart samples. The master balance requires a
+connected chain. The authority balance must belong to the requested UUID.
+An unavailable balance does not hide a successful NAAN lookup. Only a
+confirmed balance can update the stored value and history.
+
 ## Other findings for a separate change
 
 | Area | Finding and follow-up |
@@ -163,3 +179,16 @@ Repeat the automated checks with the isolated setup in [development.md](developm
 Before rollout, verify login through the actual gateway, including a protected
 bookmark with filters, password errors, back navigation, sign-out and a stale
 form. The review does not certify the deployed PHP/MySQL environment.
+
+### Accounts retirement and wallet checks
+
+The Accounts removal passed 66 PHPUnit tests. With the wallet changes,
+79 tests passed with 1,684 assertions under PHP 8.3.37 and SQLite. The three
+Node view tests and two-process worker cache check also passed.
+
+A separate run against disposable MySQL 8.0.46 passed 18 cases with 182
+assertions covering the retired routes, historical rows, balance permissions
+and wallet operations. The lab used per-test transactions and installed
+a test-only rejection trigger before the tests because MySQL DDL commits
+implicitly. The four administrator concurrency cases passed again.
+Admin API was simulated. No live funds were sent.
