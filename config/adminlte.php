@@ -223,47 +223,74 @@ return [
     |
     */
 
+    // Generate public links from named routes. Match the internal path for
+    // highlighting because a gateway may strip a prefix such as /admin.
     'menu' => [
+        [
+            'text' => 'Home',
+            'route' => 'home.index',
+            'active' => ['regex:~^dashboard$~'],
+            'icon' => 'fas fa-home',
+        ],
         ['header' => 'REGISTRY'],
         [
-            'text'  => 'Authorities',
-            'url'   => 'dashboard/authorities',
-            'active' => ['dashboard/authorities', 'dashboard/authority/*'],
-            'icon'  => 'fas fa-shield-alt',
-            'label' => '',
+            'text' => 'Authorities',
+            'route' => 'authorities.index',
+            'active' => ['regex:~^dashboard/(authorities$|authority/)~'],
+            'icon' => 'fas fa-shield-alt',
         ],
         [
-            'text'  => 'NAANs',
-            'url'   => 'dashboard/naans',
-            'icon'  => 'fas fa-hashtag',
+            'text' => 'NAANs',
+            'route' => 'naans.index',
+            'active' => ['regex:~^dashboard/(naans$|naan/)~'],
+            'icon' => 'fas fa-hashtag',
         ],
         [
             'text' => 'Institutions',
-            'url'  => 'dashboard/institutions',
+            'route' => 'institutions.index',
+            'active' => ['regex:~^dashboard/(institutions$|institution/)~'],
             'icon' => 'fas fa-building',
         ],
-        ['header' => 'ADMINISTRATION'],
+        ['header' => 'OPERATIONS'],
+        [
+            'text' => 'Workers',
+            'route' => 'workers.index',
+            'active' => ['regex:~^dashboard/workers(/|$)~'],
+            'icon' => 'fas fa-tasks',
+        ],
+        [
+            'text' => 'Published ARKs',
+            'route' => 'institutions.index-ark',
+            'active' => ['regex:~^dashboard/arks$~'],
+            'icon' => 'fas fa-link',
+        ],
+        [
+            'text' => 'dARK Liveness',
+            'route' => 'tests.api_health',
+            'active' => ['regex:~^dashboard/tests/api-health$~'],
+            'icon' => 'fas fa-heartbeat',
+        ],
+        ['header' => 'ADMINISTRATION', 'can' => 'administer-dashboard'],
         [
             'text' => 'Master Wallet',
             'route' => 'master-wallet.index',
+            'active' => ['regex:~^dashboard/master-wallet$~'],
             'can' => 'administer-dashboard',
             'icon' => 'fas fa-wallet',
         ],
         [
-            'text'  => 'Users',
-            'url'   => 'dashboard/users',
-            'can'   => 'administer-dashboard',
-            'icon'  => 'fas fa-users',
+            'text' => 'Users',
+            'route' => 'users.index',
+            'active' => ['regex:~^dashboard/(users$|user/)~'],
+            'can' => 'administer-dashboard',
+            'icon' => 'fas fa-users',
         ],
-        // [
-        //     'text'  => 'Settings',
-        //     'url'   => 'dashboard/settings',
-        //     'icon'  => 'fas fa-cog',
-        // ],
+        ['header' => 'PROFILE'],
         [
-            'text'  => 'dARK Liveness',
-            'url'   => 'dashboard/tests/api-health',
-            'icon'  => 'fas fa-heartbeat',
+            'text' => 'My profile',
+            'route' => 'settings.index',
+            'active' => ['regex:~^dashboard/settings$~'],
+            'icon' => 'fas fa-cogs',
         ],
     ],
 

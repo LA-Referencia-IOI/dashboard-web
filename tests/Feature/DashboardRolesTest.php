@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class DashboardRolesTest extends TestCase
@@ -110,6 +111,13 @@ class DashboardRolesTest extends TestCase
         }
 
         $menu = $this->get('/dashboard/authorities');
+        $menu->assertSeeTextInOrder(['Home', 'REGISTRY', 'Authorities', 'NAANs', 'Institutions',
+            'OPERATIONS', 'Workers', 'Published ARKs', 'dARK Liveness', 'PROFILE', 'My profile']);
+        if ($admin) {
+            $menu->assertSeeText('ADMINISTRATION');
+        } else {
+            $menu->assertDontSeeText('ADMINISTRATION');
+        }
         $health = $this->get('/dashboard/tests/api-health');
         $naan = $this->get('/dashboard/naans');
         if ($admin) {
@@ -124,6 +132,40 @@ class DashboardRolesTest extends TestCase
             $health->assertDontSeeText('Grafana')->assertDontSeeText('Prometheus');
             $naan->assertDontSeeText('New NAAN');
         }
+    }
+
+    public function sidebarPages(): array
+    {
+        return [
+            ['', '', 'Home'],
+            ['/authority/create', '/authorities', 'Authorities'],
+            ['/naan/create', '/naans', 'NAANs'],
+            ['/institutions', '/institutions', 'Institutions'],
+            ['/workers/errors', '/workers', 'Workers'],
+            ['/arks', '/arks', 'Published ARKs'],
+            ['/tests/api-health', '/tests/api-health', 'dARK Liveness'],
+            ['/master-wallet', '/master-wallet', 'Master Wallet'],
+            ['/user/create', '/users', 'Users'],
+            ['/settings', '/settings', 'My profile'],
+        ];
+    }
+
+    /** @dataProvider sidebarPages */
+    public function test_sidebar_highlights_one_public_link_behind_a_gateway(
+        string $path, string $link, string $label
+    ): void {
+        URL::forceRootUrl('http://gateway.test/admin');
+        $this->actingAs($this->account(0));
+        $response = $this->get('http://internal.test/dashboard' . $path)->assertOk();
+
+        $document = new \DOMDocument();
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $active = (new \DOMXPath($document))->query(
+            "//aside//nav//a[contains(concat(' ', normalize-space(@class), ' '), ' active ')]"
+        );
+        $this->assertCount(1, $active);
+        $this->assertSame($label, trim($active[0]->textContent));
+        $this->assertSame('http://gateway.test/admin/dashboard' . $link, $active[0]->getAttribute('href'));
     }
 
     /** @dataProvider profiles */

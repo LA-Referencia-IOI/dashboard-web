@@ -5,8 +5,6 @@ namespace App\Providers;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
-use Illuminate\Support\Facades\Event;
-use JeroenNoten\LaravelAdminLte\Events\BuildingMenu;
 
 class EventServiceProvider extends ServiceProvider
 {
@@ -18,30 +16,4 @@ class EventServiceProvider extends ServiceProvider
     protected $listen = [
         Registered::class => [SendEmailVerificationNotification::class],
     ];
-
-    /**
-     * Register any events for your application.
-     *
-     * @return void
-     */
-    public function boot()
-    {
-        Event::listen(BuildingMenu::class, function (BuildingMenu $event) {
-            $event->menu->add('MENU');
-
-            $event->menu->add([
-                'icon' => 'fas fa-home',
-                'text' => 'Home',
-                'route' => 'home.index',
-            ]);
-            $event->menu->add('PROFILE');
-
-            $event->menu->add([
-                'icon' => 'fas fa-cogs',
-                'text' => 'My profile',
-                'active' => ['dashboard/settings*'],
-                'route' => 'settings.index',
-            ]);
-        });
-    }
 }

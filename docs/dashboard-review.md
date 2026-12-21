@@ -23,6 +23,19 @@ records. Profiles apply to the entire Dashboard deployment.
   card links to the configured Block Explorer for all profiles.
   The ARK count and worker status are still loaded separately.
 
+## Sidebar navigation
+
+The sidebar is defined in `config/adminlte.php`. Home links to the overview.
+Registry groups Authorities, NAANs and Institutions. Operations links directly
+to Workers, Published ARKs and dARK Liveness for every profile. Administrators
+also see Administration with Master Wallet and Users. My profile is available
+to everyone. Each user can still collapse the sidebar independently.
+
+Use named routes for public links. AdminLTE matches the internal request path
+to highlight one section, including on nested pages such as worker errors.
+This works both at the site root and behind a gateway that strips `/admin`.
+Menu visibility follows the gates enforced independently on the routes.
+
 ## Global profiles
 
 | Capability | Administrator (0) | Operator (3) | Viewer (2) |
@@ -185,7 +198,7 @@ signatures independently of the Dashboard session.
 
 | Area | Finding and follow-up |
 | --- | --- |
-| Maintainability | Menu entries live in both configuration and the event provider. Form templates retain unrelated legacy branches. Consolidate only after deciding which actions to keep. |
+| Maintainability | Consolidate the user forms and review the shared deletion dialog. |
 
 ## Verification scope
 
