@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\AuthorityRequest;
 use App\Models\Authority;
+use App\Models\Naan;
+use App\Services\NaanAuthorization;
 use App\Models\AuthorityBalanceHistory;
 use App\Models\WalletTransfer;
 use App\Services\AdminAuthorityApi;
@@ -144,54 +146,28 @@ class AuthorityController extends Controller
         return view($this->viewPath . 'show', compact('authority', 'clientKeyState', 'ownership'));
     }
 
-    public function addNaans(Authority $authority)
+    public function addNaans(Authority $authority, AdminAuthorityApi $api)
     {
-        $assignedNaanIds = $authority->naans()->pluck('naans.id')->toArray();
-        $availableNaans = \App\Models\Naan::whereNotIn('id', $assignedNaanIds)->orderBy('naan')->get();
-        return view($this->viewPath . 'add-naans', compact('authority', 'availableNaans'));
+        // Keep old local-only links selectable. A GET never repairs historical data.
+        $authorized = $api->authorizedNaans($authority->id);
+        $linked = $authority->naans()->pluck('naans.id');
+        $availableNaans = $authorized === null ? collect() : Naan::query()
+            ->whereNotIn('id', $linked)->orWhereNotIn('naan', $authorized)->orderBy('naan')->get();
+
+        return view($this->viewPath . 'add-naans', compact('authority', 'availableNaans', 'authorized'));
     }
 
-    public function syncNaans(\Illuminate\Http\Request $request, Authority $authority)
+    public function syncNaans(\Illuminate\Http\Request $request, Authority $authority, NaanAuthorization $authorization)
     {
-        $request->validate([
+        $data = $request->validate([
             'naans' => 'required|array|min:1',
-            'naans.*' => 'required|integer|distinct|exists:naans,id'
+            'naans.*' => 'required|integer|distinct|exists:naans,id',
         ]);
+        $naans = Naan::findOrFail($data['naans']);
+        $result = $authorization->assign($authority, $naans);
 
-        $newNaansIds = $request->naans ?? [];
-        
-        // Sync local database without removing existing ones
-        $authority->naans()->syncWithoutDetaching($newNaansIds);
-
-        // Call admin_api to authorize newly added NAANs on the blockchain
-        $adminApiUrl = env('ADMIN_API_BASE_URL');
-        $apiErrors = [];
-
-        if ($adminApiUrl && !empty($newNaansIds)) {
-            $addedNaans = \App\Models\Naan::whereIn('id', $newNaansIds)->get();
-            foreach ($addedNaans as $naanObj) {
-                try {
-                    $response = Http::timeout(60)->post($adminApiUrl . '/api/v1/admin/authority/' . $authority->id . '/authorize-naan', [
-                        'naan' => $naanObj->naan
-                    ]);
-
-                    if (!$response->successful()) {
-                        $apiErrors[] = "Failed to authorize NAAN {$naanObj->naan}: " . $response->body();
-                    }
-                } catch (\Throwable $th) {
-                    $apiErrors[] = "Error connecting to Admin API for NAAN {$naanObj->naan}: " . $th->getMessage();
-                }
-            }
-        }
-
-        if (count($apiErrors) > 0) {
-            return redirect()->route('authorities.show', $authority->id)->with([
-                'message' => 'Database assigned, but blockchain errors occurred: ' . implode(' | ', $apiErrors),
-                'code' => 'warning'
-            ]);
-        }
-
-        return redirect()->route('authorities.show', $authority->id)->with(['message' => 'NAANs assigned and authorized successfully.', 'code' => 'success']);
+        return redirect()->route($result['success'] ? 'authorities.show' : 'authorities.addNaans', $authority->id)
+            ->with(['message' => $result['message'], 'code' => $result['success'] ? 'success' : 'warning']);
     }
 
     public function edit(Authority $authority)
@@ -315,16 +291,12 @@ class AuthorityController extends Controller
         }
 
         try {
-            $authResponse = Http::timeout(5)->get($adminApiUrl . '/api/v1/admin/authority/' . $authority->id);
+            $naans = app(AdminAuthorityApi::class)->authorizedNaans($authority->id);
             $balanceResponse = Http::timeout(5)->get($adminApiUrl . '/api/v1/admin/authority/' . $authority->id . '/balance');
 
-            $naansCount = 0;
             $balance = $authority->balance;
             $wallet = $authority->wallet_address;
 
-            if ($authResponse->successful()) {
-                $naansCount = count($authResponse->json('naans') ?? []);
-            }
             if ($balanceResponse->successful()) {
                 $balance = $balanceResponse->json('balance_eth') ?? $balance;
                 $wallet = $balanceResponse->json('wallet_address') ?: $wallet;
@@ -344,8 +316,8 @@ class AuthorityController extends Controller
             }
 
             return response()->json([
-                'naans_count' => $naansCount,
-                'naans' => $authResponse->json('naans') ?? [],
+                'naans_count' => $naans === null ? 'Unavailable' : count($naans),
+                'naans' => $naans,
                 'balance' => number_format((float)$balance, 4) . ' dark',
                 'wallet_address' => $wallet,
             ]);
@@ -353,8 +325,8 @@ class AuthorityController extends Controller
         } catch (\Throwable $th) {
             // Fallback to local DB if API fails
             return response()->json([
-                'naans_count' => '?',
-                'naans' => [],
+                'naans_count' => 'Unavailable',
+                'naans' => null,
                 'balance' => number_format((float)$authority->balance, 4) . ' dark',
                 'wallet_address' => $authority->wallet_address,
                 'error' => 'API Offline'
@@ -415,50 +387,18 @@ class AuthorityController extends Controller
         }
     }
 
-    public function authorizeNaan(\Illuminate\Http\Request $request, Authority $authority)
+    public function authorizeNaan(\Illuminate\Http\Request $request, Authority $authority, NaanAuthorization $authorization)
     {
-        $reply = function (array $payload, int $status = 200) use ($request, $authority) {
-            if ($request->expectsJson()) {
-                return response()->json($payload, $status);
-            }
-            return redirect()->route($payload['success'] ? 'authorities.show' : 'authorities.addNaans', $authority->id)
-                ->withInput($request->only('naan'))->with([
-                    'message' => $payload['message'],
-                    'code' => $payload['success'] ? 'success' : 'danger',
-                ]);
-        };
-        $request->validate([
-            'naan' => 'required|string|max:50|exists:naans,naan'
-        ]);
-
-        $adminApiUrl = env('ADMIN_API_BASE_URL');
-        if (!$adminApiUrl) {
-            return $reply(['success' => false, 'message' => 'Admin API not configured.'], 500);
+        $data = $request->validate(['naan' => 'required|string|max:50|exists:naans,naan']);
+        $naan = Naan::where('naan', $data['naan'])->firstOrFail();
+        $result = $authorization->assign($authority, [$naan]);
+        if ($request->expectsJson()) {
+            return response()->json(['success' => $result['success'], 'message' => $result['message']], $result['status']);
         }
 
-        try {
-            $response = Http::timeout(60)->post($adminApiUrl . '/api/v1/admin/authority/' . $authority->id . '/authorize-naan', [
-                'naan' => $request->naan
-            ]);
-
-            if ($response->successful()) {
-                return $reply([
-                    'success' => true, 
-                    'message' => 'NAAN ' . $request->naan . ' successfully authorized!'
-                ]);
-            }
-
-            return $reply([
-                'success' => false, 
-                'message' => 'Failed to authorize NAAN: ' . $response->body()
-            ], $response->status());
-
-        } catch (\Throwable $th) {
-            return $reply([
-                'success' => false, 
-                'message' => 'Error connecting to Admin API: ' . $th->getMessage()
-            ], 500);
-        }
+        return redirect()->route($result['success'] ? 'authorities.show' : 'authorities.addNaans', $authority->id)
+            ->withInput($request->only('naan'))
+            ->with(['message' => $result['message'], 'code' => $result['success'] ? 'success' : 'danger']);
     }
 
     public function balanceHistoryData(Authority $authority)

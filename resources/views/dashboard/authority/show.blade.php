@@ -208,10 +208,14 @@
                         $('#walletAddress').text(response.wallet_address || 'Not found');
                         $('#walletBalance').html('<strong>' + response.balance + '</strong>');
 
-                        var naansHtml = response.naans.length > 0
-                            ? response.naans.map(function(n) { return '<span class="badge badge-dark mr-1">' + n + '</span>'; }).join('')
-                            : '<span class="text-muted">None</span>';
-                        $('#walletNaans').html(naansHtml);
+                        const list = $('#walletNaans').empty();
+                        if (!Array.isArray(response.naans)) {
+                            list.text('Unavailable');
+                        } else if (response.naans.length === 0) {
+                            list.text('None');
+                        } else {
+                            response.naans.forEach(n => $('<span class="badge badge-dark mr-1">').text(n).appendTo(list));
+                        }
 
                         // Also refresh chart data
                         fetchChartData();

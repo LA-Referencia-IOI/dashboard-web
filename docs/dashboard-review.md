@@ -66,6 +66,29 @@ transaction to protect the last administrator.
    Older Dashboard releases lack these route checks. Restrict access before
    rolling back.
 
+## NAAN authorization and worker monitoring
+
+Both NAAN forms check the current authority in Admin API before submitting
+changes. A confirmed permission can be linked locally without another POST.
+After a lost reply or server error, the Dashboard reads the registry once.
+It never automatically resends the authorization. A batch reports confirmed
+and unresolved numbers separately. Retry unresolved numbers from **Add NAANs**
+after checking the authority. The form also lists historical local links that
+lack on-chain permission. Opening the form leaves existing records intact.
+
+A linked NAAN keeps its number. Administrators and operators can still edit
+organization and contact fields. The editor and the local link operation lock
+the same NAAN row during their local writes. Remote calls run outside that
+transaction. No schema change or automatic historical repair is required.
+
+Worker views distinguish an unavailable observation from zero permanent
+failures. The errors page displays filtered and overall totals separately.
+Only a valid full status is cached for 30 seconds. Refresh uses a 35-second
+lease for a 30-second HTTP timeout. A concurrent caller waits up to five
+seconds for an in-flight refresh before reporting temporary unavailability.
+The file cache coordinates processes sharing its directory. The overview,
+partial status and failure lists remain uncached.
+
 ## Other findings for a separate change
 
 | Area | Finding and follow-up |
@@ -73,8 +96,6 @@ transaction to protect the last administrator.
 | Accounts | Both create views failed with test data. The optional institution parameter is required by the controller, and the form calls a missing `Institution::getNaan()`. The database now requires an authority. Decide whether to retire this path or align it with the authority model. |
 | Local ARKs | Editing an ARK with missing fields can fail on undefined defaults. The edit action renders the creation form. Decide whether local edits belong alongside data from Admin and Resolver. |
 | Financial operations | Legacy wallet creation and transfers use GET. The legacy transfer code places private material in a URL. Review removal or replacement before use. |
-| Authority state | NAANs are attached locally before remote confirmation. Distinguish pending authorization from confirmed state. Check the registry before retrying. |
-| Workers | A failed errors request can look like zero failures. The full-status cache lock expires after 10 seconds while its request can take 30 seconds. Distinguish missing data from zero and test concurrent refreshes. |
 | Resources | Load average is labeled as a percentage. Disk usage measures the Dashboard filesystem. Ascending order with a limit of 30 selects the oldest samples. Clarify the scope and show the latest samples. |
 | Network and diagnostics | Logs and backup use fixed external destinations. The network-check API returns HTTP 404 even on its success branch. |
 | Maintainability | Menu entries live in both configuration and the event provider. Form templates retain unrelated legacy branches. Consolidate only after deciding which actions to keep. |
@@ -112,7 +133,20 @@ before the coordinator released the rows.
 All 12 cases preserved the successful actor as the sole administrator and
 verified the other account's deletion or new profile. The test uses Laravel
 routes and middleware with the lab session guard. It bypasses browser sign-in.
-The separate PHPUnit run passed 48 tests with 1,555 assertions.
+The original role review passed 48 PHPUnit tests with 1,555 assertions.
+
+### NAAN and worker follow-up
+
+The updated suite passed 62 tests with 1,653 assertions under PHP 8.3.37.
+All eight NAAN cases also passed on disposable MySQL 8.0.46 with the same
+assertions and fixtures, using per-test transactions instead of in-memory
+SQLite. The four administrator concurrency cases passed again. Admin API
+and Minter responses were simulated throughout.
+
+Two PHP processes shared a real file cache. A second refresh started 10.5
+seconds into a 12-second simulated upstream call. Both succeeded with one
+request to Minter. Three Node tests exercised the view scripts with DOM
+and HTTP doubles, including a 503, a stale response and filtered pagination.
 
 Repeat the automated checks with the isolated setup in [development.md](development.md).
 Before rollout, verify login through the actual gateway, including a protected

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -28,6 +29,34 @@ class AdminAuthorityApi
     public function authority(string $uuid)
     {
         return Http::acceptJson()->timeout(5)->get($this->url('authority/' . rawurlencode($uuid)));
+    }
+
+    /** An unavailable registry must never be treated as an empty list. */
+    public function authorizedNaans(string $uuid): ?array
+    {
+        try {
+            $response = $this->authority($uuid);
+        } catch (RuntimeException | ConnectionException $error) {
+            return null;
+        }
+        $record = $response->object();
+        if (!$response->ok() || ($record->uuid ?? null) !== $uuid || !is_array($record->naans ?? null)) {
+            return null;
+        }
+        foreach ($record->naans as $number) {
+            if (!is_string($number) || $number === '') {
+                return null;
+            }
+        }
+        return $record->naans;
+    }
+
+    public function authorizeNaan(string $uuid, string $number)
+    {
+        return Http::acceptJson()->withoutRedirecting()->timeout(60)->post(
+            $this->url('authority/' . rawurlencode($uuid) . '/authorize-naan'),
+            ['naan' => $number]
+        );
     }
 
     public function clientKey(string $uuid)

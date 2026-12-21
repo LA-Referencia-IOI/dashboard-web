@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Naan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class NaanController extends Controller
 {
@@ -39,12 +41,13 @@ class NaanController extends Controller
 
     public function edit(Naan $naan)
     {
-        return view('dashboard.naan.edit', compact('naan'));
+        $linked = $naan->authorities()->exists();
+        return view('dashboard.naan.edit', compact('naan', 'linked'));
     }
 
     public function update(Request $request, Naan $naan)
     {
-        $request->validate([
+        $data = $request->validate([
             'naan' => 'required|string|unique:naans,naan,' . $naan->id,
             'organization_name' => 'required|string',
             'organization_acronym' => 'nullable|string',
@@ -55,7 +58,15 @@ class NaanController extends Controller
             'registered_at' => 'nullable|date',
         ]);
 
-        $naan->update($request->all());
+        DB::transaction(function () use ($naan, $data) {
+            $current = Naan::lockForUpdate()->findOrFail($naan->id);
+            if ($data['naan'] !== $current->naan && $current->authorities()->exists()) {
+                throw ValidationException::withMessages([
+                    'naan' => 'The number cannot change while this NAAN is linked to an authority.',
+                ]);
+            }
+            $current->update($data);
+        });
 
         return redirect()->route('naans.index')->with('success', 'NAAN updated successfully.');
     }

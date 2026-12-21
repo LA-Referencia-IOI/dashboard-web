@@ -103,31 +103,29 @@
 <script>
     // Fetch Worker status
     const workerApiUrl = '{{ route("workers.apiData") }}?detail=simple';
-    fetch(workerApiUrl)
-        .then(r => r.json())
+    fetch(workerApiUrl, {headers: {Accept: 'application/json'}})
+        .then(response => {
+            if (!response.ok) throw new Error();
+            return response.json();
+        })
         .then(d => {
             const card  = document.getElementById('workers-card');
             const count = document.getElementById('workers-count');
             const proc  = document.getElementById('processing-count');
 
-            if (d.error) {
-                count.innerHTML = '<small>N/A</small>';
-                proc.innerHTML  = '<small>N/A</small>';
-                return;
-            }
-
             const overallColor = { ok: 'bg-success', degraded: 'bg-warning', down: 'bg-danger' };
             card.className = 'small-box ' + (overallColor[d.overall] || 'bg-secondary');
 
-            const workers  = d.workers || {};
+            const workers = d.workers;
             const enabled = Object.values(workers).filter(w => w.enabled !== false);
             const alive    = enabled.filter(w => w.alive).length;
             count.textContent = `${alive}/${enabled.length} running`;
             proc.textContent = d.overall || '—';
         })
         .catch(() => {
-            document.getElementById('workers-count').innerHTML = '<small>N/A</small>';
-            document.getElementById('processing-count').innerHTML = '<small>N/A</small>';
+            document.getElementById('workers-card').className = 'small-box bg-secondary';
+            document.getElementById('workers-count').textContent = 'Unavailable';
+            document.getElementById('processing-count').textContent = 'Unavailable';
         });
 
     const arkCount = document.getElementById('arks-count-display');

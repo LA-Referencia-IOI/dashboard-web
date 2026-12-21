@@ -18,7 +18,7 @@
 @push('js')
 <script>
 const url = '{{ route("workers.apiData") }}?detail=full';
-const number = value => new Intl.NumberFormat().format(value || 0);
+const number = value => Number.isFinite(value) ? new Intl.NumberFormat('en').format(value) : '—';
 const ago = seconds => seconds === null || seconds === undefined ? '—' : `${Math.round(seconds)} s ago`;
 const when = value => value ? new Date(value).toLocaleTimeString() : '—';
 function row(label, value) { return `<tr><th style="width:52%">${label}</th><td>${value}</td></tr>`; }
@@ -43,7 +43,7 @@ function workerCard(name, process, work) {
            ${row('CIDs pending (last cycle)', number(replicationMetrics.pending_cids))}
            ${row('Batch latency', `${number(replicationMetrics.batch_latency_ms)} ms`)}
            ${row('Maintenance blocked by', work.maintenance_blocked_by || '—')}
-           ${row('Availability pressure', work.availability_pressure || 'normal')}`
+           ${row('Availability pressure', work.availability_pressure || '—')}`
         : `${row('Ready now', number(work.ready_now))}
            ${row('Waiting', number(work.waiting))}
            ${row('Oldest wait', work.oldest_wait_seconds ? `${Math.round(work.oldest_wait_seconds)} s` : '—')}
@@ -52,7 +52,7 @@ function workerCard(name, process, work) {
         ? `No progress for ${number(process.no_progress_cycles)} attempted cycles; inspect dependency/error detail`
         : (state === 'SLEEPING' || state === 'SLEEPING_UNTIL_DUE')
         ? (name === 'replication'
-            ? (work.maintenance_blocked_by ? `Minimum-replica work has priority (${work.maintenance_blocked_by})` : `${number(work.maintenance_ready || 0)} published records below the replica target`)
+            ? (work.maintenance_blocked_by ? `Minimum-replica work has priority (${work.maintenance_blocked_by})` : `${number(work.maintenance_ready)} published records below the replica target`)
             : (work.ready_now ? `${number(work.ready_now)} ready; wakes in ${Math.ceil(process.wake_in_seconds || 0)} s` : `No ready work; wakes in ${Math.ceil(process.wake_in_seconds || 0)} s`))
         : state === 'PAUSED' ? `Paused: ${process.pause_reason || 'dependency unavailable'}`
         : state === 'RUNNING' ? 'Executing a worker cycle' : state;
@@ -82,13 +82,30 @@ function render(data) {
     overall.textContent = data.overall === 'ok'
         ? 'Workers healthy. Waiting for the minimum replicas is normal; additional replicas are requested when the critical pipeline is clear.'
         : `Worker health: ${data.overall}`;
-    const work = data.workload || {}, workers = data.workers || {};
-    document.getElementById('workers').innerHTML = Object.entries(workers).map(([name, p]) => workerCard(name, p, work[name] || {ready_now:0,waiting:0,failed:0})).join('');
+    const {workload, workers} = data;
+    document.getElementById('workers').innerHTML = Object.entries(workers).map(([name, p]) => workerCard(name, p, workload[name])).join('');
     document.getElementById('infrastructure').innerHTML = infrastructure(data.infrastructure || {});
-    const errors = data.errors || {};
+    const errors = data.errors;
     document.getElementById('errors').innerHTML = `${number(errors.total)} records require administrative review.`;
 }
-function load(refresh=false) { fetch(url + (refresh ? '&refresh=1' : '')).then(r => r.json()).then(render).catch(error => { const e=document.getElementById('overall'); e.className='alert alert-danger'; e.textContent=error.message; }); }
+async function load(refresh = false) {
+    const button = document.getElementById('refresh');
+    button.disabled = true;
+    try {
+        const response = await fetch(url + (refresh ? '&refresh=1' : ''), {headers: {Accept: 'application/json'}});
+        if (!response.ok) throw new Error();
+        render(await response.json());
+    } catch {
+        const overall = document.getElementById('overall');
+        overall.className = 'alert alert-warning';
+        overall.textContent = 'Worker status unavailable. Try refreshing in a moment.';
+        document.getElementById('workers').textContent = '';
+        document.getElementById('infrastructure').textContent = 'Unavailable';
+        document.getElementById('errors').textContent = 'Unavailable';
+    } finally {
+        button.disabled = false;
+    }
+}
 document.getElementById('refresh').addEventListener('click', () => load(true));
 load();
 </script>

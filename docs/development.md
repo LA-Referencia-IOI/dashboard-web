@@ -81,6 +81,15 @@ php artisan config:clear
 php artisan test
 ```
 
+Run the worker view tests with Node 18 or later. The PHP integration check
+uses two local CLI processes, a temporary file cache and a simulated 12-second
+Minter request. It requires the uncached testing configuration above.
+
+```bash
+node --test tests/Integration/worker-views.cjs
+APP_ENV=testing php tests/Integration/worker-cache.php
+```
+
 Keep end-to-end exercises that create authorities, authorize NAANs or mint
 ARKs outside the Dashboard. Use a separate test client and an isolated lab
 with explicit test credentials. The Dashboard has no web test runner.

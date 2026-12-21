@@ -6,6 +6,7 @@ return [
         'rpc_url' => env('BLOCK_NUMBER'),
         'liveness_url' => env('LIVENESS'),
         'admin_api_url' => env('ADMIN_API_BASE_URL'),
+        'worker_status_url' => env('WORKER_STATUS_URL'),
         'minter_api_url' => env('MINTER_BASE_URL'),
         'store_api_url' => env('STORE_API_BASE_URL'),
         'ipfs_api_url' => env('IPFS_API_BASE_URL'),
