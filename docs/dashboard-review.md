@@ -19,8 +19,8 @@ records. Profiles apply to the entire Dashboard deployment.
   path and query using the configured public URL. JSON requests keep the
   standard 401 response. The form suppresses a duplicate submission, while
   expired tokens still receive HTTP 419 with a link back to sign-in.
-- The home page requests the latest block and counts NAANs. It no longer
-  waits for an unused legacy counter or probes each registered network.
+- The home page requests the latest block and counts NAANs. The block
+  card links to the configured Block Explorer for all profiles.
   The ARK count and worker status are still loaded separately.
 
 ## Global profiles
@@ -34,7 +34,7 @@ records. Profiles apply to the entire Dashboard deployment.
 | Create and edit institutions under existing authorities and maintain local NAANs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
 | Manage users and roles and remove registry records | Yes | No | No |
-| Authority funding, master wallet and network | Yes | No | No |
+| Authority funding and Master Wallet | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
 gates control menus and actions. Operator access covers every institution.
@@ -94,7 +94,7 @@ The eleven legacy Accounts routes have been removed, including manager
 selection, wallet creation, profile cards, balance lookups and direct transfers.
 Old URLs return 404 for every role. Dashboard sign-in and user management
 remain under Users. Authority funding, balance history and PID transfers
-continue through the authority and blockchain screens.
+continue through the authority and Master Wallet screens.
 
 The Dashboard no longer loads the legacy account relation. Historical
 `accounts` rows can still contain private keys. Protect database access and
@@ -112,8 +112,11 @@ submission can send funds twice. If the local ledger write fails after
 confirmation, the error includes the transaction hash and warns against
 resending. This check relies on the Admin API receipt.
 
-Failed reads never create chart samples. The master balance requires a
-connected chain. The authority balance must belong to the requested UUID.
+Master Wallet displays the current balance only when Admin API confirms
+chain connectivity. This read never writes balance samples. Transfers are
+ordered by date and ID, newest first. Pagination preserves the gateway
+prefix. Administrators can read the local ledger during an Admin API outage.
+The authority balance must belong to the requested UUID.
 An unavailable balance does not hide a successful NAAN lookup. Only a
 confirmed balance can update the stored value and history.
 
@@ -181,8 +184,8 @@ without sending external requests.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 58 route gates and
-15 page responses for each current profile and legacy ID 1, including HTTP
+CSRF and a stripped gateway prefix. The role tests check all 52 route gates and
+14 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the
 former runner, execution, log and URL editing routes for every profile.

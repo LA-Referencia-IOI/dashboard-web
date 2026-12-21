@@ -34,14 +34,6 @@ class EventServiceProvider extends ServiceProvider
                 'text' => 'Home',
                 'route' => 'home.index',
             ]);
-            if (auth()->check() && auth()->user()->can('administer-dashboard')) {
-                $event->menu->add('BLOCKCHAIN');
-                $event->menu->add([
-                    'icon' => 'fas fa-cubes',
-                    'text' => 'Network',
-                    'route' => 'blockchains.index',
-                ]);
-            }
             $event->menu->add('PROFILE');
 
             $event->menu->add([

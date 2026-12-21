@@ -2,7 +2,7 @@
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\Dashboard\HomeController;
 use App\Http\Controllers\Dashboard\UserController;
-use App\Http\Controllers\Dashboard\BlockchainController;
+use App\Http\Controllers\Dashboard\MasterWalletController;
 use App\Http\Controllers\Dashboard\InstitutionController;
 use App\Http\Controllers\Dashboard\AuthorityController;
 use App\Http\Controllers\Dashboard\ImageController;
@@ -56,13 +56,7 @@ Route::group(['middleware' => ['https.protocol']], function () {
 
             Route::delete('naan/destroy/{naan}', [NaanController::class, 'destroy'])->name('naans.destroy');
 
-            Route::get('blockchains', [BlockchainController::class, 'index'])->name('blockchains.index');
-            Route::get('blockchains/master-wallet-data', [BlockchainController::class, 'masterWalletData'])->name('blockchains.masterWalletData');
-            Route::get('blockchain/create', [BlockchainController::class, 'create'])->name('blockchains.create');
-            Route::get('blockchain/edit/{blockchain}', [BlockchainController::class, 'edit'])->name('blockchains.edit');
-            Route::post('blockchain/create', [BlockchainController::class, 'store'])->name('blockchains.store');
-            Route::put('blockchain/{blockchain}', [BlockchainController::class, 'update'])->whereNumber('blockchain')->name('blockchains.update');
-            Route::delete('blockchain/destroy/{blockchain}', [BlockchainController::class, 'destroy'])->name('blockchains.destroy');
+            Route::get('master-wallet', [MasterWalletController::class, 'index'])->name('master-wallet.index');
         });
 
         Route::middleware('can:operate-dashboard')->group(function () {

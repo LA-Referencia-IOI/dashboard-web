@@ -4,9 +4,8 @@ New platform developer: follow [developer onboarding](https://github.com/LA-Refe
 for the complete local stack, signed requests and component iteration.
 
 Laravel 8 + AdminLTE administration application of the dARK platform. It manages
-authorities, institutions, NAANs, authority wallets, the
-blockchain node configuration, and the metadata/replication worker overview. It
-shows published ARKs on the home page. **dARK Liveness** reports service
+authorities, institutions, NAANs and authority wallets. It tracks the
+metadata and replication workers and shows published ARKs on the home page. **dARK Liveness** reports service
 status and latency.
 
 See [architecture and operational boundaries](docs/architecture.md) for local
@@ -120,6 +119,17 @@ The Dashboard does not run end-to-end tests that change platform data.
 Use an external client in an isolated lab for workflows that create authorities,
 authorize NAANs or mint ARKs. Liveness alone cannot verify those workflows.
 
+### Master Wallet
+
+Administrators can open **Master Wallet** at `/dashboard/master-wallet` to
+view the current balance from Admin API and transfers to authorities recorded
+by this Dashboard. Transfers appear newest first, 25 per page. If the balance
+is unavailable, the list remains visible. Confirm a transaction using its hash
+in Block Explorer before considering another transfer.
+
+The **Latest block** card links to Block Explorer when configured. Use the
+deployer to inspect the network topology and manage nodes.
+
 ### Service logs and backups
 
 Use the deployer's **Logs** view (F6) to select a deployment and service.
@@ -210,7 +220,7 @@ local history error must not be sent again. Use the displayed hash to
 locate the receipt. The local ledger can be incomplete.
 
 Both wallet views show **Unavailable** when a live balance cannot be
-verified. Historical values remain in the charts. A confirmed zero reads
+verified. A confirmed zero reads
 **0.0000 dark**.
 The local delete action is no longer offered in the list. The existing backend
 route remains; blockchain retirement requires a separate lifecycle change.

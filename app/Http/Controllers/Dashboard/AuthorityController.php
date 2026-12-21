@@ -119,7 +119,7 @@ class AuthorityController extends Controller
             return view($this->viewPath . 'show', compact('authority'));
         }
 
-        $authority->load('institutions', 'blockchains', 'naans');
+        $authority->load('institutions', 'naans');
         $clientKeyState = ['status' => 'pending', 'public_key' => $authority->client_public_key, 'key_id' => null];
         if ($authority->wallet_address || $authority->isRegistered()) {
             $clientKeyState = ['status' => 'unavailable', 'public_key' => null, 'key_id' => null];

@@ -3,16 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\Authority;
-use App\Models\MasterBalanceHistory;
+use App\Models\WalletTransfer;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class WalletOperationsTest extends TestCase
 {
-    private const MASTER = '/dashboard/blockchains/master-wallet-data';
+    private const MASTER = '/dashboard/master-wallet';
     private $authority;
     private $url;
 
@@ -112,28 +113,57 @@ class WalletOperationsTest extends TestCase
         $this->postJson($this->url . '/fund', ['amount' => 0])->assertStatus(422);
         config(['services.dark.admin_api_url' => null]);
         $this->postJson($this->url . '/fund', ['amount' => 1])->assertStatus(500);
-        $this->getJson(self::MASTER)->assertJson(['current_balance' => 'Unavailable', 'data' => []]);
+        $this->get(self::MASTER)->assertOk()->assertSeeText('Unavailable');
         Http::assertNothingSent();
     }
 
-    public function test_master_wallet_distinguishes_zero_from_unavailable_and_preserves_history(): void
+    public function test_master_wallet_distinguishes_zero_from_unavailable_without_recording_samples(): void
     {
+        DB::table('master_balance_histories')->insert(['balance' => 999]);
         Http::fakeSequence()->push([], 503)
             ->push(['blockchain_connected' => true, 'admin_balance_eth' => 12.5])
             ->push(['blockchain_connected' => false, 'admin_balance_eth' => 0])
             ->push(['status' => 'error', 'blockchain_connected' => true, 'admin_balance_eth' => 0])
             ->push(['blockchain_connected' => true, 'admin_balance_eth' => 'bad'])
-            ->push(['blockchain_connected' => true, 'admin_balance_eth' => 0])
             ->push(['blockchain_connected' => true, 'admin_balance_eth' => 0]);
-        $this->getJson(self::MASTER)->assertJson(['current_balance' => 'Unavailable', 'data' => [], 'labels' => []]);
-        $this->getJson(self::MASTER)->assertJsonPath('current_balance', '12.5000 dark');
-        for ($i = 0; $i < 3; $i++) {
-            $this->getJson(self::MASTER)->assertJsonPath('current_balance', 'Unavailable')->assertJsonCount(1, 'data');
+
+        foreach (['Unavailable', '12.5000 dark', 'Unavailable', 'Unavailable', 'Unavailable', '0.0000 dark'] as $balance) {
+            $this->get(self::MASTER)->assertOk()->assertSeeText($balance)
+                ->assertSeeText('No transfers recorded.')->assertDontSee('masterBalanceChart');
         }
-        for ($i = 0; $i < 2; $i++) {
-            $this->getJson(self::MASTER)->assertJsonPath('current_balance', '0.0000 dark')->assertJsonCount(2, 'data');
+        Http::assertSentCount(6);
+        $this->assertDatabaseCount('master_balance_histories', 1);
+        $this->assertDatabaseHas('master_balance_histories', ['balance' => 999]);
+    }
+
+    public function test_master_wallet_paginates_tied_transfers_even_if_the_balance_is_unavailable(): void
+    {
+        // The gateway strips the prefix before forwarding each page request.
+        URL::forceRootUrl('https://dashboard.example.org/admin');
+        URL::forceScheme('https');
+        $internal = 'http://internal.test' . self::MASTER;
+        Http::fake(['*' => Http::response([], 503)]);
+        $time = now();
+        $rows = [];
+        for ($i = 1; $i <= 26; $i++) {
+            $rows[] = [
+                'authority_id' => $this->authority->id,
+                'amount' => 0.125,
+                'tx_hash' => hash('sha256', (string) $i),
+                'created_at' => $time,
+            ];
         }
-        $this->assertSame([12.5, 0.0], MasterBalanceHistory::orderBy('id')->pluck('balance')->map(fn ($value) => (float) $value)->all());
+        WalletTransfer::insert($rows);
+
+        $this->get($internal)->assertOk()->assertSeeText('Unavailable')
+            ->assertSeeText('Example')->assertSeeText('0.125')
+            ->assertSeeInOrder([$rows[25]['tx_hash'], $rows[1]['tx_hash']])
+            ->assertDontSee($rows[0]['tx_hash'])
+            ->assertSee('https://dashboard.example.org/admin/dashboard/master-wallet?page=2');
+        $this->get($internal . '?page=2')->assertOk()
+            ->assertSee($rows[0]['tx_hash'])->assertDontSee($rows[1]['tx_hash']);
+        $this->assertDatabaseCount('wallet_transfers', 26);
+        Http::assertSentCount(2);
     }
 
     public function test_authority_balance_failure_does_not_hide_naans_or_invent_samples(): void

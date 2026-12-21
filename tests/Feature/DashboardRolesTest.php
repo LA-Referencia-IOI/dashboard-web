@@ -22,6 +22,7 @@ class DashboardRolesTest extends TestCase
         config([
             'database.default' => 'sqlite',
             'database.connections.sqlite.database' => ':memory:',
+            'services.dark.block_explorer_url' => 'https://explorer.example.org/',
             'services.dark.grafana_url' => 'https://grafana.example.org',
             'services.dark.prometheus_url' => 'https://prometheus.example.org',
         ]);
@@ -88,19 +89,20 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(58, $count);
+        $this->assertSame(52, $count);
     }
 
     /** @dataProvider profiles */
     public function test_navigation_and_pages_match_the_profile(int $profile, bool $operate, bool $admin): void
     {
         $this->actingAs($this->account($profile));
-        $pages = ['', 'settings', 'naans', 'authorities', 'institutions', 'arks',
+        $this->get('/dashboard')->assertOk()->assertSee('href="https://explorer.example.org/"', false);
+        $pages = ['settings', 'naans', 'authorities', 'institutions', 'arks',
             'workers', 'tests/api-health'];
         foreach ($pages as $path) {
             $this->get('/dashboard/' . $path)->assertOk();
         }
-        foreach (['users', 'user/create', 'authority/create', 'blockchains', 'blockchain/create'] as $path) {
+        foreach (['users', 'user/create', 'authority/create', 'master-wallet'] as $path) {
             $this->get('/dashboard/' . $path)->assertStatus($admin ? 200 : 403);
         }
         foreach (['naan/create', 'workers/errors'] as $path) {
@@ -111,9 +113,9 @@ class DashboardRolesTest extends TestCase
         $health = $this->get('/dashboard/tests/api-health');
         $naan = $this->get('/dashboard/naans');
         if ($admin) {
-            $menu->assertSeeText('New authority')->assertSeeText('Users');
+            $menu->assertSeeText('New authority')->assertSeeText('Users')->assertSeeText('Master Wallet');
         } else {
-            $menu->assertDontSeeText('New authority')->assertDontSeeText('Users');
+            $menu->assertDontSeeText('New authority')->assertDontSeeText('Users')->assertDontSeeText('Master Wallet');
         }
         if ($operate) {
             $health->assertSeeText('Grafana')->assertSeeText('Prometheus');
@@ -122,6 +124,32 @@ class DashboardRolesTest extends TestCase
             $health->assertDontSeeText('Grafana')->assertDontSeeText('Prometheus');
             $naan->assertDontSeeText('New NAAN');
         }
+    }
+
+    /** @dataProvider profiles */
+    public function test_network_routes_are_absent_and_local_records_untouched(int $profile): void
+    {
+        $this->actingAs($this->account($profile));
+        $authority = Authority::create(['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org']);
+        $row = ['authority_id' => $authority->id, 'url' => 'https://node.example.org/'];
+        $id = DB::table('blockchains')->insertGetId($row);
+
+        foreach (['blockchains', 'blockchains/master-wallet-data', 'blockchain/create', "blockchain/edit/$id"] as $path) {
+            $this->get('/dashboard/' . $path)->assertNotFound();
+        }
+        $this->postJson('/dashboard/blockchain/create', $row)->assertNotFound();
+        $this->putJson("/dashboard/blockchain/$id", ['url' => 'changed'])->assertNotFound();
+        $this->deleteJson("/dashboard/blockchain/destroy/$id")->assertNotFound();
+        $this->assertDatabaseCount('blockchains', 1);
+        $this->assertDatabaseHas('blockchains', $row + ['id' => $id]);
+        Http::assertNothingSent();
+    }
+
+    public function test_latest_block_has_no_link_when_the_explorer_is_unset(): void
+    {
+        config(['services.dark.block_explorer_url' => null]);
+        $this->actingAs($this->account(0));
+        $this->get('/dashboard')->assertOk()->assertSeeText('Latest block')->assertDontSeeText('Block Explorer');
     }
 
     /** @dataProvider profiles */

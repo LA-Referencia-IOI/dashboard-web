@@ -242,13 +242,13 @@ return [
             'url'  => 'dashboard/institutions',
             'icon' => 'fas fa-building',
         ],
-        // ['header' => 'BLOCKCHAIN'],
-        // [
-        //     'text'    => 'Blockchain',
-        //     'url'     => 'dashboard/blockchains',
-        //     'icon'    => 'fas fa-link',
-        // ],
         ['header' => 'ADMINISTRATION'],
+        [
+            'text' => 'Master Wallet',
+            'route' => 'master-wallet.index',
+            'can' => 'administer-dashboard',
+            'icon' => 'fas fa-wallet',
+        ],
         [
             'text'  => 'Users',
             'url'   => 'dashboard/users',

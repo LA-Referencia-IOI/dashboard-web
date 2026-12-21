@@ -29,6 +29,7 @@ all proxies, so network policy must restrict direct access to the application.
 |---|---|
 | `app/Http/Controllers/Dashboard/AuthorityController.php` and `app/Services/AdminAuthorityApi.php` | Local authority records and Admin requests for registration, keys, ownership, retirement and transfers |
 | `app/Http/Controllers/Dashboard/ArkController.php` | Published ARK counts and recent events from Admin API, original metadata from Resolver |
+| `app/Http/Controllers/Dashboard/MasterWalletController.php` | Read current balance through Admin API and page through local authority transfers |
 | `app/Http/Controllers/Dashboard/WorkerController.php` | Minter worker status and error views; full status is cached for 30 seconds |
 | `app/Http/Controllers/Dashboard/LivenessController.php` | Service health checks and links to observability tools |
 | `app/Models/`, `database/migrations/` | Local users, authorities, NAANs, institutions and related records |

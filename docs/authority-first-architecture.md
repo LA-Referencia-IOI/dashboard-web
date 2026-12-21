@@ -61,24 +61,8 @@ classDiagram
         +DateTime updated_at
     }
 
-    class Blockchain {
-        <<Entity>>
-        +BigInt id
-        +UUID authority_id
-        +String type
-        +String number_nodes
-        +String local
-        +String status
-        +Text description
-        +String url
-        +Text enodes
-        +DateTime created_at
-        +DateTime updated_at
-    }
-
     Authority "1" --> "*" AuthorityNaan : has many
     Naan "1" --> "*" AuthorityNaan : has many
     Authority "*" --> "*" Naan : through AuthorityNaan
     Authority "1" --> "*" Institution : has many
-    Authority "1" --> "*" Blockchain : has many
 ```

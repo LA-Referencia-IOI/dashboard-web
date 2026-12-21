@@ -16,6 +16,7 @@ class HomeController extends Controller
         return view('dashboard.home.index', [
             'countNaans' => Naan::count(),
             'blockNumber' => $this->latestBlock(),
+            'explorerUrl' => trim((string) config('services.dark.block_explorer_url')),
         ]);
     }
 

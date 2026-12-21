@@ -51,9 +51,11 @@
             <div class="icon">
                 <i class="fas fa-fw fa-spinner"></i>
             </div>
-            @can('administer-dashboard')
-                <a href="{{route('blockchains.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
-            @endcan
+            @if ($explorerUrl)
+                <a href="{{ $explorerUrl }}" class="small-box-footer" target="_blank" rel="noopener noreferrer">
+                    Block Explorer <i class="fas fa-external-link-alt"></i>
+                </a>
+            @endif
             </div>
         </div>
         <div class="col-2">

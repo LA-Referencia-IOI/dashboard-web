@@ -47,11 +47,6 @@ class Authority extends Model
         return $this->belongsToMany(Naan::class, 'authority_naan', 'authority_id', 'naan_id')->withTimestamps();
     }
 
-    public function blockchains()
-    {
-        return $this->hasMany(Blockchain::class, 'authority_id', 'id');
-    }
-
     public function balanceHistories()
     {
         return $this->hasMany(AuthorityBalanceHistory::class, 'authority_id', 'id');
