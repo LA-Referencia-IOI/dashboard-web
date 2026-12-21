@@ -83,7 +83,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(84, $count);
+        $this->assertSame(83, $count);
     }
 
     /** @dataProvider profiles */
@@ -107,10 +107,8 @@ class DashboardRolesTest extends TestCase
         $naan = $this->get('/dashboard/naans');
         if ($admin) {
             $menu->assertSeeText('New authority')->assertSeeText('Users');
-            $health->assertSee('edit-url-btn');
         } else {
             $menu->assertDontSeeText('New authority')->assertDontSeeText('Users');
-            $health->assertDontSee('edit-url-btn');
         }
         if ($operate) {
             $health->assertSeeText('Grafana')->assertSeeText('Prometheus');
@@ -153,7 +151,6 @@ class DashboardRolesTest extends TestCase
             $this->get($base)->assertOk()->assertDontSeeText('Complete registration')
                 ->assertDontSeeText('Edit details')->assertDontSeeText('Add NAANs');
             $this->postJson('/dashboard/authority/create', ['name' => 'Another'])->assertForbidden();
-            $this->postJson('/dashboard/tests/api-health/update-url')->assertForbidden();
             $this->postJson('/dashboard/user/create')->assertForbidden();
             $this->getJson('/dashboard/account/transfer-funds')->assertForbidden();
             $this->putJson($base . '/client-key')->assertForbidden();
@@ -183,9 +180,10 @@ class DashboardRolesTest extends TestCase
         $this->assertSame(1, $authority->balanceHistories()->count());
     }
 
-    public function test_liveness_only_sends_the_eight_configured_read_probes(): void
+    /** @dataProvider profiles */
+    public function test_liveness_only_sends_the_eight_configured_read_probes(int $profile, bool $operate): void
     {
-        config([
+        $urls = [
             'services.dark.rpc_url' => 'http://rpc.test/',
             'services.dark.liveness_url' => 'http://rpc.test/liveness',
             'services.dark.admin_api_url' => 'http://admin.test/',
@@ -194,14 +192,30 @@ class DashboardRolesTest extends TestCase
             'services.dark.store_api_url' => 'http://store.test',
             'services.dark.ipfs_api_url' => 'http://kubo.test',
             'services.dark.cluster_api_url' => 'http://cluster.test',
-        ]);
-        $this->actingAs($this->account(0));
-        $this->get('/dashboard/tests/api-health')->assertOk()->assertSeeText('http://admin.test/');
+        ];
+        config($urls);
+        $this->actingAs($this->account($profile));
+        $page = $this->get('/dashboard/tests/api-health')->assertOk()
+            ->assertSeeText('Refresh Status')->assertDontSee('edit-url-btn')->assertDontSee('update-url');
+        $this->postJson('/dashboard/tests/api-health/update-url', [
+            'env_key' => 'ADMIN_API_BASE_URL', 'url' => 'http://unexpected.test',
+        ])->assertNotFound();
         Http::assertNothingSent();
 
-        $this->postJson('/dashboard/tests/api-health/check', [
+        $response = $this->postJson('/dashboard/tests/api-health/check', [
             'url' => 'http://unexpected.test', 'method' => 'POST', 'body' => ['change' => true],
         ])->assertOk()->assertJsonCount(8);
+
+        foreach ($urls as $url) {
+            if ($operate) {
+                $page->assertSee('<small>' . $url . '</small>', false);
+            } else {
+                $page->assertDontSee($url);
+            }
+        }
+        foreach ($response->json() as $row) {
+            $this->assertSame($operate, array_key_exists('url', $row));
+        }
 
         Http::assertSentCount(8);
         foreach ([
@@ -223,13 +237,15 @@ class DashboardRolesTest extends TestCase
         });
     }
 
-    public function test_health_checks_do_not_probe_wallet_creation_or_expose_urls_to_viewers(): void
+    public function test_missing_health_urls_do_not_trigger_requests(): void
     {
+        config(['services.dark' => []]);
         $this->actingAs($this->account(2));
         $response = $this->postJson('/dashboard/tests/api-health/check')->assertOk();
+        Http::assertNothingSent();
         $this->assertCount(8, $response->json());
         foreach ($response->json() as $row) {
-            $this->assertNotSame('CREATE_WALLET', $row['env']);
+            $this->assertSame('warning', $row['status']);
             $this->assertArrayNotHasKey('url', $row);
         }
     }

@@ -35,7 +35,7 @@ records. Profiles apply to the entire Dashboard deployment.
 | Export local ARKs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
 | Manage users and roles, remove registry records and modify local ARKs | Yes | No | No |
-| Wallets, transfers, network, logs, backups and health URL configuration | Yes | No | No |
+| Wallets, transfers, network, logs and backups | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
 gates control menus and actions. Operator access covers every institution.
@@ -83,11 +83,12 @@ transaction to protect the last administrator.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 84 route gates and
+CSRF and a stripped gateway prefix. The role tests check all 83 route gates and
 17 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the
-former runner, execution and log routes even for administrators. Simulated
+former runner, execution, log and URL editing routes for every profile.
+Only administrators and operators see service URLs in HTML and JSON. Simulated
 upstreams verify the method, destination and POST bodies of the eight probes.
 The three legacy rendering failures above came from a broader route check
 with sample records.
@@ -111,7 +112,7 @@ before the coordinator released the rows.
 All 12 cases preserved the successful actor as the sole administrator and
 verified the other account's deletion or new profile. The test uses Laravel
 routes and middleware with the lab session guard. It bypasses browser sign-in.
-The separate PHPUnit run passed 45 tests with 1,452 assertions.
+The separate PHPUnit run passed 48 tests with 1,555 assertions.
 
 Repeat the automated checks with the isolated setup in [development.md](development.md).
 Before rollout, verify login through the actual gateway, including a protected

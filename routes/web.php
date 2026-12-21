@@ -87,8 +87,6 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::get('blockchain/logs', [BlockchainController::class, 'showLogs'])->name('blockchains.log');
             Route::get('blockchain/backup-blockchain', [BlockchainController::class, 'backup'])->name('blockchains.backup_blockchain');
             Route::get('blockchain/logs/fetch', [BlockchainController::class, 'fetchLogs'])->name('blockchain.logs_fetch');
-
-            Route::post('tests/api-health/update-url', [LivenessController::class, 'updateApiUrl'])->name('tests.update_api_url');
         });
 
         Route::middleware('can:operate-dashboard')->group(function () {

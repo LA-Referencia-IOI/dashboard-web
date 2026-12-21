@@ -32,7 +32,7 @@ all proxies, so network policy must restrict direct access to the application.
 | `app/Http/Controllers/Dashboard/WorkerController.php` | Minter worker status and error views; full status is cached for 30 seconds |
 | `app/Http/Controllers/Dashboard/LivenessController.php` | Service health checks and links to observability tools |
 | `app/Models/`, `database/migrations/` | Local users, authorities, NAANs, institutions, accounts, ARKs and related records |
-| `config/services.php` | Admin, Resolver and observability URL configuration |
+| `config/services.php` | Service and observability URL configuration |
 
 Dashboard local `Ark` create/update/delete acts on the Dashboard database; it is
 not the Minter reservation or blockchain publication workflow. The recent and
@@ -58,6 +58,11 @@ configured trusted TLS/proxy path when enabled. Minter DARK2 request signing is
 a separate mechanism.
 
 ## Liveness and external tests
+
+dARK Liveness is read-only for every role. Managed service URLs come from
+the deployer. Administrators and operators can see them. Viewer responses
+omit service URLs from HTML and JSON and hide upstream error details.
+There is no editor or endpoint for writing configuration to `.env`.
 
 The existing `/dashboard/tests/api-health` URL remains available. Loading
 the page or refreshing it asks the server to check eight configured services.

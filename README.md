@@ -89,11 +89,14 @@ The navigation menu links the **dARK Liveness** page (route
   `BLOCK_NUMBER`, `LIVENESS`, `ADMIN_API_BASE_URL`, `MINTER_BASE_URL`,
   `RESOLVER_BASE_URL`, `STORE_API_BASE_URL`, `IPFS_API_BASE_URL` and
   `IPFS_CLUSTER_API_URL`, showing status, HTTP code and latency per endpoint,
-  with URL editing restricted to administrators,
+  with service URLs visible to Administrator and Operator,
 - shows observability links — **Grafana** and **Prometheus** (administrators
   and operators) and **Block Explorer** (all profiles) — taken from `GRAFANA_URL`,
   `PROMETHEUS_URL` and `BLOCK_EXPLORER_URL`; a link without a configured URL
   renders a disabled "Not configured" button.
+
+Liveness is read-only for every profile. Change the managed service URLs
+through the inventory and dark-deployer. The Dashboard does not edit `.env`.
 
 The Dashboard does not run end-to-end tests that change platform data.
 Use an external client in an isolated lab for workflows that create authorities,
