@@ -7,6 +7,7 @@ use App\Models\File;
 use App\Models\Institution;
 use App\Models\Naan;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -83,7 +84,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(83, $count);
+        $this->assertSame(72, $count);
     }
 
     /** @dataProvider profiles */
@@ -95,7 +96,7 @@ class DashboardRolesTest extends TestCase
         foreach ($pages as $path) {
             $this->get('/dashboard/' . $path)->assertOk();
         }
-        foreach (['users', 'user/create', 'authority/create', 'accounts', 'blockchains', 'blockchain/create'] as $path) {
+        foreach (['users', 'user/create', 'authority/create', 'blockchains', 'blockchain/create'] as $path) {
             $this->get('/dashboard/' . $path)->assertStatus($admin ? 200 : 403);
         }
         foreach (['naan/create', 'workers/errors'] as $path) {
@@ -132,6 +133,30 @@ class DashboardRolesTest extends TestCase
         $this->assertDatabaseCount('naans', 0);
     }
 
+    /** @dataProvider profiles */
+    public function test_retired_accounts_are_unreachable_and_historical_rows_remain_intact(int $profile): void
+    {
+        $this->actingAs($this->account($profile));
+        $authority = Authority::create(['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org']);
+        $archived = ['authority_id' => $authority->id, 'private_key' => 'synthetic-legacy-marker'];
+        $id = DB::table('accounts')->insertGetId($archived);
+
+        foreach (['accounts', 'account/create', 'account/create/1', "account/edit/$id", "account/wallet/$id",
+            "account/card-profile/$id", 'account/transfer-funds', "account/balance/$id"] as $path) {
+            $this->getJson('/dashboard/' . $path)->assertNotFound();
+        }
+        $this->postJson('/dashboard/account/create')->assertNotFound();
+        $this->postJson('/dashboard/account/manager')->assertNotFound();
+        $this->putJson("/dashboard/account/$id")->assertNotFound();
+        $this->deleteJson("/dashboard/account/destroy/$id")->assertNotFound();
+        Http::assertNothingSent();
+
+        $this->get('/dashboard/authority/' . $authority->id)->assertOk()
+            ->assertDontSee('synthetic-legacy-marker')
+            ->assertViewHas('authority', fn ($record) => !$record->relationLoaded('account'));
+        $this->assertDatabaseHas('accounts', $archived + ['id' => $id]);
+    }
+
     public function test_unrecognized_profiles_cannot_open_the_dashboard(): void
     {
         $this->getJson('/dashboard')->assertUnauthorized();
@@ -152,7 +177,6 @@ class DashboardRolesTest extends TestCase
                 ->assertDontSeeText('Edit details')->assertDontSeeText('Add NAANs');
             $this->postJson('/dashboard/authority/create', ['name' => 'Another'])->assertForbidden();
             $this->postJson('/dashboard/user/create')->assertForbidden();
-            $this->getJson('/dashboard/account/transfer-funds')->assertForbidden();
             $this->putJson($base . '/client-key')->assertForbidden();
             foreach (['register', 'deactivate', 'sync-naans', 'authorize-naan', 'fund', 'transfer-pids'] as $action) {
                 $this->postJson($base . '/' . $action, ['naans' => [$naan->id]])->assertForbidden();

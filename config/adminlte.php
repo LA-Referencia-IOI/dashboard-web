@@ -244,11 +244,6 @@ return [
         ],
         // ['header' => 'BLOCKCHAIN'],
         // [
-        //     'text'  => 'Accounts / Wallets',
-        //     'url'   => 'dashboard/accounts',
-        //     'icon'  => 'fas fa-wallet',
-        // ],
-        // [
         //     'text'    => 'Blockchain',
         //     'url'     => 'dashboard/blockchains',
         //     'icon'    => 'fas fa-link',

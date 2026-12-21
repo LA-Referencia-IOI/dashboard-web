@@ -35,7 +35,7 @@ records. Profiles apply to the entire Dashboard deployment.
 | Export local ARKs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
 | Manage users and roles, remove registry records and modify local ARKs | Yes | No | No |
-| Wallets, transfers, network, logs and backups | Yes | No | No |
+| Authority funding, master wallet, network, logs and backups | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
 gates control menus and actions. Operator access covers every institution.
@@ -89,13 +89,24 @@ seconds for an in-flight refresh before reporting temporary unavailability.
 The file cache coordinates processes sharing its directory. The overview,
 partial status and failure lists remain uncached.
 
+## Retired Accounts module
+
+The eleven legacy Accounts routes have been removed, including manager
+selection, wallet creation, profile cards, balance lookups and direct transfers.
+Old URLs return 404 for every role. Dashboard sign-in and user management
+remain under Users. Authority funding, balance history and PID transfers
+continue through the authority and blockchain screens.
+
+The Dashboard no longer loads the legacy account relation. Historical
+`accounts` rows can still contain private keys. Protect database access and
+backups accordingly. No migration runs as part of this change. Retain the
+existing migrations and `AccountType` enum for fresh database setup.
+
 ## Other findings for a separate change
 
 | Area | Finding and follow-up |
 | --- | --- |
-| Accounts | Both create views failed with test data. The optional institution parameter is required by the controller, and the form calls a missing `Institution::getNaan()`. The database now requires an authority. Decide whether to retire this path or align it with the authority model. |
 | Local ARKs | Editing an ARK with missing fields can fail on undefined defaults. The edit action renders the creation form. Decide whether local edits belong alongside data from Admin and Resolver. |
-| Financial operations | Legacy wallet creation and transfers use GET. The legacy transfer code places private material in a URL. Review removal or replacement before use. |
 | Resources | Load average is labeled as a percentage. Disk usage measures the Dashboard filesystem. Ascending order with a limit of 30 selects the oldest samples. Clarify the scope and show the latest samples. |
 | Network and diagnostics | Logs and backup use fixed external destinations. The network-check API returns HTTP 404 even on its success branch. |
 | Maintainability | Menu entries live in both configuration and the event provider. Form templates retain unrelated legacy branches. Consolidate only after deciding which actions to keep. |
@@ -104,14 +115,14 @@ partial status and failure lists remain uncached.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 83 route gates and
-17 page responses for each current profile and legacy ID 1, including HTTP
+CSRF and a stripped gateway prefix. The role tests check all 72 route gates and
+16 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the
 former runner, execution, log and URL editing routes for every profile.
 Only administrators and operators see service URLs in HTML and JSON. Simulated
 upstreams verify the method, destination and POST bodies of the eight probes.
-The three legacy rendering failures above came from a broader route check
+The remaining local ARK rendering failure came from a broader route check
 with sample records.
 
 ### Last administrator under concurrent requests

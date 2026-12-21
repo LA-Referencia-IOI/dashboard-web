@@ -31,7 +31,7 @@ all proxies, so network policy must restrict direct access to the application.
 | `app/Http/Controllers/Dashboard/ArkController.php` | Local ARK CRUD and exports; Admin count/recent and Resolver metadata proxies |
 | `app/Http/Controllers/Dashboard/WorkerController.php` | Minter worker status and error views; full status is cached for 30 seconds |
 | `app/Http/Controllers/Dashboard/LivenessController.php` | Service health checks and links to observability tools |
-| `app/Models/`, `database/migrations/` | Local users, authorities, NAANs, institutions, accounts, ARKs and related records |
+| `app/Models/`, `database/migrations/` | Local users, authorities, NAANs, institutions, ARKs and related records |
 | `config/services.php` | Service and observability URL configuration |
 
 Dashboard local `Ark` create/update/delete acts on the Dashboard database; it is

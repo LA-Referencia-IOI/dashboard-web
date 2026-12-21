@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Ark;
 use App\Models\Institution;
-use App\Models\Account;
 use App\Http\Requests\Dashboard\ArkRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Client\ConnectionException;

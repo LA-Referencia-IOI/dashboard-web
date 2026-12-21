@@ -2,7 +2,6 @@
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\Dashboard\HomeController;
 use App\Http\Controllers\Dashboard\UserController;
-use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\BlockchainController;
 use App\Http\Controllers\Dashboard\InstitutionController;
 use App\Http\Controllers\Dashboard\AuthorityController;
@@ -64,18 +63,6 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::get('ark/edit/{ark}', [ArkController::class, 'edit'])->name('institutions.edit-ark');
             Route::put('ark/update/{ark}', [ArkController::class, 'update'])->name('institutions.update-ark');
             Route::delete('ark/destroy/{ark}', [ArkController::class, 'destroy'])->name('institutions.destroy-ark');
-
-            Route::get('accounts', [AccountController::class, 'index'])->name('accounts.index');
-            Route::get('account/create/{institution?}', [AccountController::class, 'create'])->name('accounts.create');
-            Route::get('account/edit/{account}', [AccountController::class, 'edit'])->name('accounts.edit');
-            Route::post('account/create', [AccountController::class, 'store'])->name('accounts.store');
-            Route::put('account/{account}', [AccountController::class, 'update'])->name('accounts.update');
-            Route::delete('account/destroy/{account}', [AccountController::class, 'destroy'])->name('accounts.destroy');
-            Route::get('account/wallet/{account}', [AccountController::class, 'createWallet'])->name('accounts.account-create');
-            Route::get('account/card-profile/{account}', [AccountController::class, 'cardProfile'])->name('accounts.card_profile');
-            Route::post('account/manager', [AccountController::class, 'accountManager'])->name('accounts.manager');
-            Route::get('account/transfer-funds', [AccountController::class, 'transferFunds'])->name('accounts.transfer_funds');
-            Route::get('account/balance/{account}', [AccountController::class, 'getBalance'])->name('accounts.get_balance');
 
             Route::get('blockchains', [BlockchainController::class, 'index'])->name('blockchains.index');
             Route::get('blockchains/master-wallet-data', [BlockchainController::class, 'masterWalletData'])->name('blockchains.masterWalletData');

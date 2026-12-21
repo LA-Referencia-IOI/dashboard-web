@@ -61,27 +61,6 @@ classDiagram
         +DateTime updated_at
     }
 
-    class Account {
-        <<Entity>>
-        +BigInt id
-        +UUID authority_id
-        +SmallInt profile
-        +String auth_id
-        +String contact_email
-        +String organization_name
-        +String payload_schema
-        +String address
-        +String balance
-        +String private_key
-        +String shoulder
-        +String dnam_auth_id
-        +String noid_len
-        +String noidprovider_addr
-        +String status
-        +DateTime created_at
-        +DateTime updated_at
-    }
-
     class Blockchain {
         <<Entity>>
         +BigInt id
@@ -101,6 +80,5 @@ classDiagram
     Naan "1" --> "*" AuthorityNaan : has many
     Authority "*" --> "*" Naan : through AuthorityNaan
     Authority "1" --> "*" Institution : has many
-    Authority "1" --> "0..1" Account : has one
     Authority "1" --> "*" Blockchain : has many
 ```
