@@ -127,6 +127,24 @@ The historical MySQL table and migrations are unchanged. The role tests insert
 a synthetic row, check every retired endpoint and verify the row still exists.
 Managing PID ownership through Admin API remains a separate operation.
 
+## Published ARK queries
+
+The four authenticated GET routes under `/dashboard/arks` keep their URLs and
+permissions. The dedicated ARK view omits the duplicate name column. The
+count and recent list use a shared Admin API client path. Zero and an empty
+list are valid results. Failed responses and malformed payloads display an
+unavailable state. Admin API can cache results and the event scan is bounded.
+An interrupted upstream scan may still return a partial list with HTTP 200.
+The Dashboard cannot establish completeness from this response.
+
+Creation events contain the initial owner, target and L1 CID. The metadata
+button requests `?metadata=original` for the selected PID through Resolver,
+which follows the current L1 reference. The proxy preserves original bytes and
+media type and enforces a sandboxed content policy and `nosniff`. The modal
+shows text only. It ignores late replies for previous selections and separates
+a missing document from a failed lookup. Neither proxy follows redirects or
+relays upstream error bodies.
+
 ## Other findings for a separate change
 
 | Area | Finding and follow-up |
@@ -198,3 +216,17 @@ and wallet operations. The lab used per-test transactions and installed
 a test-only rejection trigger before the tests because MySQL DDL commits
 implicitly. The four administrator concurrency cases passed again.
 Admin API was simulated. No live funds were sent.
+
+### Local ARK retirement and published queries
+
+The first change passed 83 PHPUnit tests and three Node tests. The combined
+suite passed 88 PHPUnit tests with 1,703 assertions on PHP 8.3.37 and SQLite,
+seven Node tests and the two-process cache check. Four retirement cases also
+passed with 92 assertions on disposable MySQL 8.0 using per-test transactions.
+They exercised all profiles, the nine removed routes, historical row retention
+and the rendered institution and ARK pages.
+
+Admin API and Resolver responses were simulated. Tests covered original XML
+bytes with Unicode and CRLF, missing metadata, redirects, failures and invalid
+payloads. Node tests exercised the Blade scripts with a simulated DOM, including
+an out-of-order response after switching ARKs. No live deployment was queried.

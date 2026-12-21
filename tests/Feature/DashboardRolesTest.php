@@ -177,7 +177,9 @@ class DashboardRolesTest extends TestCase
         $this->deleteJson("/dashboard/ark/destroy/$id")->assertNotFound();
 
         $this->get('/dashboard/institutions')->assertOk()->assertDontSee('ark/create-ark');
-        $this->get('/dashboard/arks')->assertOk()->assertDontSeeText('EXPORT JSON')
+        $this->get('/dashboard/arks')->assertOk()->assertViewIs('dashboard.arks.index')
+            ->assertSeeText('Recent ARK publications')->assertSeeText('Current metadata')
+            ->assertSee('loadRecentArks()')->assertDontSeeText('EXPORT JSON')
             ->assertDontSeeText('archived-form')->assertDontSeeText('old@example.org');
         Http::assertNothingSent();
         $this->assertDatabaseCount('arks', 1);

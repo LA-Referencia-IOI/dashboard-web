@@ -3,97 +3,116 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
 class ArkController extends Controller
 {
-    private $viewPath = 'dashboard.institution.';
-
-    public function index(Request $request)
+    public function index()
     {
-        return view($this->viewPath . 'index-ark');
+        return view('dashboard.arks.index');
     }
 
-    public function recentApiData(Request $request)
+    public function recentApiData(Request $request): JsonResponse
     {
-        $adminApiUrl = rtrim((string) config('services.dark.admin_api_url'), '/');
-        if ($adminApiUrl === '') {
-            return response()->json([
-                'error' => true,
-                'message' => 'ADMIN_API_BASE_URL not configured.',
-            ], 503);
-        }
-
         $limit = min(max((int) $request->query('limit', 5), 1), 100);
 
-        try {
-            $upstream = Http::acceptJson()
-                ->timeout(30)
-                ->get($adminApiUrl . '/api/v1/arks/recent', ['limit' => $limit]);
-        } catch (ConnectionException $exception) {
-            return response()->json([
-                'error' => true,
-                'message' => 'Unable to connect to the Admin API.',
-            ], 502);
-        }
-
-        return response($upstream->body(), $upstream->status())
-            ->header('Content-Type', $upstream->header('Content-Type') ?: 'application/json');
+        return $this->adminData('recent', ['limit' => $limit]);
     }
 
-    public function countApiData(Request $request)
+    public function countApiData(): JsonResponse
     {
-        $adminApiUrl = rtrim((string) config('services.dark.admin_api_url'), '/');
-        if ($adminApiUrl === '') {
-            return response()->json([
-                'error' => true,
-                'message' => 'ADMIN_API_BASE_URL not configured.',
-            ], 503);
+        return $this->adminData('count');
+    }
+
+    private function adminData(string $resource, array $query = []): JsonResponse
+    {
+        $base = rtrim((string) config('services.dark.admin_api_url'), '/');
+        if ($base === '') {
+            return $this->unavailable('Admin API', 503);
         }
 
         try {
-            $upstream = Http::acceptJson()
-                ->timeout(15)
-                ->get($adminApiUrl . '/api/v1/arks/count');
+            $response = Http::acceptJson()->withoutRedirecting()
+                ->timeout($resource === 'recent' ? 30 : 15)
+                ->get("$base/api/v1/arks/$resource", $query);
         } catch (ConnectionException $exception) {
-            return response()->json([
-                'error' => true,
-                'message' => 'Unable to connect to the Admin API.',
-            ], 502);
+            return $this->unavailable('Admin API');
         }
 
-        return response($upstream->body(), $upstream->status())
-            ->header('Content-Type', $upstream->header('Content-Type') ?: 'application/json');
+        if (!$response->ok()) {
+            return $this->unavailable('Admin API', $response->status());
+        }
+
+        // An unavailable or malformed response must never look like an empty chain.
+        $data = $response->object();
+        if ($resource === 'count') {
+            if (!is_int($data->count ?? null) || $data->count < 0) {
+                return $this->unavailable('Admin API');
+            }
+        } elseif (!$this->validEvents($data->arks ?? null)) {
+            return $this->unavailable('Admin API');
+        }
+
+        return response()->json($data);
+    }
+
+    private function validEvents($events): bool
+    {
+        if (!is_array($events)) {
+            return false;
+        }
+        foreach ($events as $event) {
+            foreach (['pid', 'naan', 'owner', 'url', 'cid'] as $field) {
+                if (!is_string($event->$field ?? null)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     public function metadataApiData(Request $request)
     {
-        $request->validate(['pid' => ['required', 'string', 'max:512']]);
-        $resolverApiUrl = rtrim((string) config('services.dark.resolver_api_url'), '/');
-        if ($resolverApiUrl === '') {
-            return response()->json([
-                'error' => true,
-                'message' => 'RESOLVER_BASE_URL not configured.',
-            ], 503);
+        $pid = $request->validate(['pid' => ['required', 'string', 'max:512']])['pid'];
+        $pid = ltrim($pid, '/');
+        // Keep both ARK spellings and nested names. Only the Dashboard sets the query.
+        if (!preg_match('~\Aark:/?[^/\s]+/\S+\z~u', $pid) || preg_match('~/(?:\.|\.\.)(?:/|$)~', $pid)) {
+            return response()->json(['error' => true, 'message' => 'Invalid ARK.'], 422);
         }
+        $path = 'ark:' . str_replace('%2F', '/', rawurlencode(substr($pid, 4)));
 
-        $pid = ltrim($request->query('pid'), '/');
+        $base = rtrim((string) config('services.dark.resolver_api_url'), '/');
+        if ($base === '') {
+            return $this->unavailable('Resolver', 503);
+        }
 
         try {
-            $upstream = Http::timeout(15)->get(
-                $resolverApiUrl . '/api/v1/arks/' . $pid,
-                ['metadata' => 'original']
-            );
+            $response = Http::withoutRedirecting()->timeout(15)
+                ->get("$base/api/v1/arks/$path", ['metadata' => 'original']);
         } catch (ConnectionException $exception) {
-            return response()->json([
-                'error' => true,
-                'message' => 'Unable to connect to the Resolver API.',
-            ], 502);
+            return $this->unavailable('Resolver');
+        }
+        if (!$response->ok()) {
+            return $this->unavailable('Resolver', $response->status());
         }
 
-        return response($upstream->body(), $upstream->status())
-            ->header('Content-Type', $upstream->header('Content-Type') ?: 'text/plain');
+        // Deposited content may contain active markup, even when opened directly.
+        return response($response->body(), 200, [
+            'Content-Type' => $response->header('Content-Type') ?: 'text/plain',
+            'Content-Security-Policy' => "sandbox; default-src 'none'",
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function unavailable(string $service, int $status = 502): JsonResponse
+    {
+        return response()->json([
+            'error' => true,
+            'message' => "$service data unavailable.",
+        ], $status >= 400 && $status <= 599 ? $status : 502);
     }
 }

@@ -6,7 +6,8 @@ for the complete local stack, signed requests and component iteration.
 Laravel 8 + AdminLTE administration application of the dARK platform. It manages
 authorities, institutions, NAANs, authority wallets, the
 blockchain node configuration, and the metadata/replication worker overview. It
-also displays published ARKs and reports service status and latency on the **dARK Liveness** page.
+shows published ARKs on the home page. **dARK Liveness** reports service
+status and latency.
 
 See [architecture and operational boundaries](docs/architecture.md) for local
 state, upstream calls, authentication and the scope of service checks.
@@ -79,6 +80,18 @@ derived from the inventory graph; local-ha example values shown):
 | `BLOCK_EXPLORER_URL`                                | `http://localhost/explorer/`          | Public explorer route (empty when the plan has no explorer) |
 | `GRAFANA_URL`                                       | `http://localhost:3000/dashboards`    | Grafana UI; set only for local monitoring stacks, left empty on remote hosts until an authenticated public monitoring endpoint is configured |
 | `PROMETHEUS_URL`                                    | `http://localhost:9090/targets`       | Prometheus UI; same policy as `GRAFANA_URL`           |
+
+### Published ARKs
+
+Select **See ARKs** on the home page to inspect up to five recent publication
+events. The owner, target and L1 CID come from the creation event. Select
+**Original L2** to view the deposited metadata referenced by the current
+on-chain record. It can differ from the document at creation.
+
+All authenticated profiles have read access. The count and recent list come
+from Admin API. Resolver supplies the original document on demand. An empty
+recent list only describes the events returned by the latest query. Historical
+institution forms remain in MySQL and are excluded from these results.
 
 ### Liveness and status hub
 
