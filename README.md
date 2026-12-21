@@ -4,9 +4,9 @@ New platform developer: follow [developer onboarding](https://github.com/LA-Refe
 for the complete local stack, signed requests and component iteration.
 
 Laravel 8 + AdminLTE administration application of the dARK platform. It manages
-authorities, institutions, NAANs, ARK identifiers, authority wallets, the
+authorities, institutions, NAANs, authority wallets, the
 blockchain node configuration, and the metadata/replication worker overview. It
-also displays service status and latency on the **dARK Liveness** page.
+also displays published ARKs and reports service status and latency on the **dARK Liveness** page.
 
 See [architecture and operational boundaries](docs/architecture.md) for local
 state, upstream calls, authentication and the scope of service checks.

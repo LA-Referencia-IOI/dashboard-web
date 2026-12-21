@@ -67,8 +67,8 @@ class DashboardRolesTest extends TestCase
         ];
         $operations = [
             'institutions.create', 'institutions.store', 'institutions.edit', 'institutions.update',
-            'naans.create', 'naans.store', 'naans.edit', 'naans.update', 'institutions.export-ark-txt',
-            'institutions.ark-json', 'institutions.ark-json-all', 'workers.errors', 'workers.errors.apiData',
+            'naans.create', 'naans.store', 'naans.edit', 'naans.update',
+            'workers.errors', 'workers.errors.apiData',
         ];
 
         $count = 0;
@@ -86,7 +86,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(72, $count);
+        $this->assertSame(63, $count);
     }
 
     /** @dataProvider profiles */
@@ -157,6 +157,31 @@ class DashboardRolesTest extends TestCase
             ->assertDontSee('synthetic-legacy-marker')
             ->assertViewHas('authority', fn ($record) => !$record->relationLoaded('account'));
         $this->assertDatabaseHas('accounts', $archived + ['id' => $id]);
+    }
+
+    /** @dataProvider profiles */
+    public function test_local_ark_routes_are_retired_without_modifying_historical_rows(int $profile): void
+    {
+        $this->actingAs($this->account($profile));
+        $contact = ['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org'];
+        $authority = Authority::create($contact);
+        $institution = Institution::create($contact + ['authority_id' => $authority->id]);
+        $row = ['institution_id' => $institution->id, 'what' => 'archived-form', 'contact' => 'old@example.org'];
+        $id = DB::table('arks')->insertGetId($row);
+
+        foreach (['create-ark', "create-ark/$institution->id", "edit/$id", 'txt', "$id/json", 'json/all'] as $path) {
+            $this->getJson('/dashboard/ark/' . $path)->assertNotFound();
+        }
+        $this->postJson('/dashboard/ark/create-ark', $row)->assertNotFound();
+        $this->putJson("/dashboard/ark/update/$id", ['what' => 'replaced'])->assertNotFound();
+        $this->deleteJson("/dashboard/ark/destroy/$id")->assertNotFound();
+
+        $this->get('/dashboard/institutions')->assertOk()->assertDontSee('ark/create-ark');
+        $this->get('/dashboard/arks')->assertOk()->assertDontSeeText('EXPORT JSON')
+            ->assertDontSeeText('archived-form')->assertDontSeeText('old@example.org');
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('arks', 1);
+        $this->assertDatabaseHas('arks', $row + ['id' => $id]);
     }
 
     public function test_unrecognized_profiles_cannot_open_the_dashboard(): void

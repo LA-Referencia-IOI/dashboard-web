@@ -57,13 +57,6 @@ Route::group(['middleware' => ['https.protocol']], function () {
 
             Route::delete('naan/destroy/{naan}', [NaanController::class, 'destroy'])->name('naans.destroy');
 
-            Route::get('ark/create-ark/', [ArkController::class, 'create'])->name('institutions.create-ark');
-            Route::get('ark/create-ark/{institution}', [ArkController::class, 'create'])->name('institutions.create-ark-institution');
-            Route::post('ark/create-ark', [ArkController::class, 'store'])->name('institutions.store-ark');
-            Route::get('ark/edit/{ark}', [ArkController::class, 'edit'])->name('institutions.edit-ark');
-            Route::put('ark/update/{ark}', [ArkController::class, 'update'])->name('institutions.update-ark');
-            Route::delete('ark/destroy/{ark}', [ArkController::class, 'destroy'])->name('institutions.destroy-ark');
-
             Route::get('blockchains', [BlockchainController::class, 'index'])->name('blockchains.index');
             Route::get('blockchains/master-wallet-data', [BlockchainController::class, 'masterWalletData'])->name('blockchains.masterWalletData');
             Route::get('blockchain/create', [BlockchainController::class, 'create'])->name('blockchains.create');
@@ -86,10 +79,6 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::post('naans', [NaanController::class, 'store'])->name('naans.store');
             Route::get('naan/{naan}/edit', [NaanController::class, 'edit'])->name('naans.edit');
             Route::put('naan/{naan}', [NaanController::class, 'update'])->name('naans.update');
-
-            Route::get('ark/txt', [ArkController::class, 'exportTxt'])->name('institutions.export-ark-txt');
-            Route::get('/ark/{id}/json', [ArkController::class, 'downloadJson'])->name('institutions.ark-json');
-            Route::get('/ark/json/all', [ArkController::class, 'downloadAll'])->name('institutions.ark-json-all');
 
             Route::get('workers/errors', [WorkerController::class, 'errorsPage'])->name('workers.errors');
             Route::get('workers/errors/api-data', [WorkerController::class, 'errors'])->name('workers.errors.apiData');

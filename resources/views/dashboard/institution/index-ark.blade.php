@@ -1,18 +1,6 @@
 @extends('adminlte::page')
 
 @section('content')
-    @if (session('message'))
-        <div class="alert alert-{{ session('code') }} alert-dismissible">
-            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
-            {{ session('message') }}
-        </div>
-    @endif
-
-
-    @can('operate-dashboard')
-        <a href="{{ route('institutions.ark-json-all') }}" class="btn btn-custom btn-sm" style="margin-bottom: 10px;">EXPORT JSON</a>
-    @endcan
-
     <div class="box">
         <div class="box-header with-border">
             <h4 class="box-title">Recent ARKs Stored in Blockchain</h4>

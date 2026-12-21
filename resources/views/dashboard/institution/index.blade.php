@@ -62,12 +62,6 @@
                                 <td>{!! $institution->getStatus() !!}</td>
                                 @can('operate-dashboard')
                                     <td>
-                                        @can('administer-dashboard')
-                                            <a href="{{ route('institutions.create-ark-institution', $institution->id) }}"
-                                               class="btn btn-warning btn-sm" title="ARK">
-                                                <i class="fas fa-ship"></i>
-                                            </a>
-                                        @endcan
                                         <a href="{{ route('institutions.edit', $institution->id) }}"
                                            class="btn btn-primary btn-sm" title="Edit">
                                             <i class="fas fa-pencil-alt"></i>

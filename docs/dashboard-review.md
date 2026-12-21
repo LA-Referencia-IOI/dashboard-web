@@ -32,9 +32,8 @@ records. Profiles apply to the entire Dashboard deployment.
 | Edit own name, email, password, picture and menu preferences | Yes | Yes | Yes |
 | Detailed worker failures, Grafana and Prometheus links, service URLs | Yes | Yes | No |
 | Create and edit institutions under existing authorities and maintain local NAANs | Yes | Yes | No |
-| Export local ARKs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
-| Manage users and roles, remove registry records and modify local ARKs | Yes | No | No |
+| Manage users and roles and remove registry records | Yes | No | No |
 | Authority funding, master wallet, network, logs and backups | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
@@ -118,11 +117,20 @@ connected chain. The authority balance must belong to the requested UUID.
 An unavailable balance does not hide a successful NAAN lookup. Only a
 confirmed balance can update the stored value and history.
 
+## Retired local ARK forms and exports
+
+The six local form and write routes and three TXT/JSON export routes return
+404 for all profiles. The institution shortcut and the misleading export
+button above the blockchain results have been removed. The exports contained
+local institutional forms, unrelated to the displayed publication events.
+The historical MySQL table and migrations are unchanged. The role tests insert
+a synthetic row, check every retired endpoint and verify the row still exists.
+Managing PID ownership through Admin API remains a separate operation.
+
 ## Other findings for a separate change
 
 | Area | Finding and follow-up |
 | --- | --- |
-| Local ARKs | Editing an ARK with missing fields can fail on undefined defaults. The edit action renders the creation form. Decide whether local edits belong alongside data from Admin and Resolver. |
 | Resources | Load average is labeled as a percentage. Disk usage measures the Dashboard filesystem. Ascending order with a limit of 30 selects the oldest samples. Clarify the scope and show the latest samples. |
 | Network and diagnostics | Logs and backup use fixed external destinations. The network-check API returns HTTP 404 even on its success branch. |
 | Maintainability | Menu entries live in both configuration and the event provider. Form templates retain unrelated legacy branches. Consolidate only after deciding which actions to keep. |
@@ -131,15 +139,13 @@ confirmed balance can update the stored value and history.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 72 route gates and
+CSRF and a stripped gateway prefix. The role tests check all 63 route gates and
 16 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the
 former runner, execution, log and URL editing routes for every profile.
 Only administrators and operators see service URLs in HTML and JSON. Simulated
 upstreams verify the method, destination and POST bodies of the eight probes.
-The remaining local ARK rendering failure came from a broader route check
-with sample records.
 
 ### Last administrator under concurrent requests
 

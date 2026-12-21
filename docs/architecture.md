@@ -28,17 +28,16 @@ all proxies, so network policy must restrict direct access to the application.
 | Code | Responsibility |
 |---|---|
 | `app/Http/Controllers/Dashboard/AuthorityController.php` and `app/Services/AdminAuthorityApi.php` | Local authority records and Admin requests for registration, keys, ownership, retirement and transfers |
-| `app/Http/Controllers/Dashboard/ArkController.php` | Local ARK CRUD and exports; Admin count/recent and Resolver metadata proxies |
+| `app/Http/Controllers/Dashboard/ArkController.php` | Published ARK counts and recent events from Admin API, original metadata from Resolver |
 | `app/Http/Controllers/Dashboard/WorkerController.php` | Minter worker status and error views; full status is cached for 30 seconds |
 | `app/Http/Controllers/Dashboard/LivenessController.php` | Service health checks and links to observability tools |
-| `app/Models/`, `database/migrations/` | Local users, authorities, NAANs, institutions, ARKs and related records |
+| `app/Models/`, `database/migrations/` | Local users, authorities, NAANs, institutions and related records |
 | `config/services.php` | Service and observability URL configuration |
 
-Dashboard local `Ark` create/update/delete acts on the Dashboard database; it is
-not the Minter reservation or blockchain publication workflow. The recent and
-count widgets query Admin, while metadata is fetched through Resolver. A local
-record, a Minter lifecycle state and an on-chain ARK can therefore disagree.
-Similarly, authority registration coordinates a local record with a remote Admin
+The Dashboard never reads or writes the historical `arks` table. Minter manages
+reservations and publication. Admin API reads chain statistics and events,
+and Resolver retrieves the original metadata for the current on-chain ARK.
+Dashboard authority registration coordinates a local record with a remote Admin
 transaction. A pending local authority is not proof that registration succeeded.
 See [authority-first architecture](authority-first-architecture.md) for the
 local entity relationships.
