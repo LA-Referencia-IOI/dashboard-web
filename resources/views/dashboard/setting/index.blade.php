@@ -3,54 +3,16 @@
 @section('content')
     <div class="row pt-4">
         <div class="col-md-4 col-sm-12 col-lg-4">
-            <div class="card card-widget widget-user-2">
-                <div class="widget-user-header bg-default">
-                    <div class="widget-user-image">
-                        <img class="profile-user-img img-responsive img-circle"
-                            src="{{ $user->getProfilePicture() }}" alt="{{ $user->name }}"
-                            title="{{ $user->name }}">
-                    </div>
-                    <h3 class="widget-user-username">{{ $user->name }}</h3>
-                    <h5 class="widget-user-desc">{{ $user->getProfileDescriptionAttribute() }}</h5>
-                </div>
-                <div class="card-footer">
-                    <ul class="nav flex-column">
-                        <li class="nav-item">
-                            <a href="#" class="nav-link">
-                                E-mail <span class="float-right">{{ $user->email }}</span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="#" class="nav-link">
-                                Last sign-in <span class="float-right">{{ $user->last_login_at }}</span>
-                            </a>
-                        </li>
-                    </ul>
-                    {{ Form::model($user, ['route' => ['image.upload', $user->id], 'method' => 'PUT', 'enctype' => 'multipart/form-data', 'id' => 'frmUploadImage']) }}
-                    {{ Form::hidden('highlight', 1) }}
-                    @php($pictureId = $user->getIdFromProfilePicture())
-                    <div class="custom-file">
-                        <input type="file" style="display: none" class="custom-file-input"
-                            onchange="uploadImage('#frmUploadImage')" name="file" id="fileUser"
-                            accept="image/x-png,image/jpeg">
-                        <div class="row">
-                            <div class="{{ $pictureId ? 'col-md-9' : 'col-md-12' }}">
-                                <label class="btn btn-custom btn-block" for="fileUser" data-toggle="tooltip"
-                                    data-placement="left" title="Recommended size: 800 × 800 pixels">Choose profile picture</label>
-                            </div>
-                            @if ($pictureId)
-                                <div class="col-md-3">
-                                    <button type="button" class="btn btn-danger btn-block" aria-label="Delete profile picture"
-                                        data-toggle="modal" data-target="#confirm-delete"
-                                        data-delete-url="{{ route('image.destroy', $pictureId) }}"
-                                        data-delete-label="your profile picture">
-                                        <i class="fa fa-trash" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                    {{ Form::close() }}
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5 text-break">{{ $user->name }}</h2>
+                    <p class="text-muted">{{ $user->profile_description }}</p>
+                    <dl class="mb-0">
+                        <dt>Email</dt>
+                        <dd class="text-break">{{ $user->email }}</dd>
+                        <dt>Last sign-in</dt>
+                        <dd class="mb-0">{{ $user->last_login_at }}</dd>
+                    </dl>
                 </div>
             </div>
         </div>
@@ -87,7 +49,4 @@
             </div>
         </div>
     </div>
-    @if ($pictureId)
-        @include('dashboard.partials.confirm-delete')
-    @endif
 @stop

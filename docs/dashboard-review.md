@@ -42,7 +42,7 @@ Menu visibility follows the gates enforced independently on the routes.
 | --- | --- | --- | --- |
 | Home, workers, aggregate failures, service health and Block Explorer | Yes | Yes | Yes |
 | View authorities, balances, institutions, NAANs, recent ARKs and metadata | Yes | Yes | Yes |
-| Edit own name, email, password, picture and menu preferences | Yes | Yes | Yes |
+| Edit own name, email, password and menu preferences | Yes | Yes | Yes |
 | Detailed worker failures, Grafana and Prometheus links, service URLs | Yes | Yes | No |
 | Create and edit institutions under existing authorities and maintain local NAANs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
@@ -62,9 +62,19 @@ Creation requires a confirmed password and defaults to Viewer. Leaving the
 password blank during an edit preserves the existing password. Both forms
 warn before leaving with unsaved edits. My profile shares the personal fields
 and omits the role selector. Personal settings reject profile changes.
-Only the owner can change their picture. Administrators assign roles through
-user management. Demotion and deletion lock the administrator rows inside a
-transaction to protect the last administrator.
+Administrators assign roles through user management. Demotion and deletion
+lock the administrator rows inside a transaction to protect the last administrator.
+
+### Personal settings
+
+The sidebar identifies the signed-in user by name and role. **My profile**
+also displays the email address and last sign-in time. Users can change
+their name, email and password. The Dashboard neither displays nor manages
+profile pictures. Requests to upload or delete a picture return HTTP 404.
+
+No database migration or storage cleanup is required. Existing files and
+their records in `files` and `file_user` remain in place. A direct URL can
+still serve a previously published file if the web server exposes it.
 
 ## Rollout and existing accounts
 
@@ -200,13 +210,12 @@ signatures independently of the Dashboard session.
 
 ## Forms and confirmation dialogs
 
-The user list, personal picture and NAAN list use one shared Bootstrap
+The user list and NAAN list use one shared Bootstrap
 dialog per page. The opening button supplies a named-route URL and a label.
 The script displays the label as text, enables confirmation only for a
 specific target and clears it when the dialog closes. The form submits the
 CSRF token and DELETE method override. Route binding identifies the record.
-The server checks the role, picture ownership and last administrator rule
-independently of the dialog.
+The server checks the role and last administrator rule independently of the dialog.
 
 The public `/documentation` page renders directly from its Blade view and
 uses `public/frontEnd/images/ark-type.png`. The root redirects to sign-in.
@@ -215,9 +224,11 @@ uses Are You Sure to warn before navigating away from unsaved changes.
 
 ### Local navigation and form checks
 
-PHPUnit passed 118 tests with 1,845 assertions on SQLite. Checks included
+PHPUnit passed 122 tests with 1,868 assertions on SQLite. Checks included
 the ten sidebar destinations behind a gateway, profile visibility, user
 validation, institution ownership, documentation and deletion forms.
+For each profile, a test verified that reading and editing personal settings
+made no queries to either file table and preserved the stored bytes and links.
 All ten Node tests passed, as did the two-process cache check. A local
 headless Chrome check used rendered buttons for two synthetic users and
 the bundled jQuery and Bootstrap scripts. After cancelling the first
@@ -228,7 +239,7 @@ form fields were present. The browser intercepted submission locally.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 52 route gates and
+CSRF and a stripped gateway prefix. The role tests check all 50 route gates and
 14 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the

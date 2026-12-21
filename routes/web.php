@@ -4,7 +4,6 @@ use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\MasterWalletController;
 use App\Http\Controllers\Dashboard\InstitutionController;
 use App\Http\Controllers\Dashboard\AuthorityController;
-use App\Http\Controllers\Dashboard\ImageController;
 use App\Http\Controllers\Dashboard\ArkController;
 use App\Http\Controllers\Dashboard\SettingController;
 use App\Http\Controllers\Dashboard\LivenessController;
@@ -93,9 +92,6 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
             Route::put('settings/{user}', [SettingController::class, 'update'])->name('settings.update');
             Route::post('settings/change-menu', [SettingController::class, 'changeMenu'])->name('settings.changeMenu');
-
-            Route::put('image/{id}/upload', [ImageController::class, 'upload'])->name('image.upload');
-            Route::delete('image/destroy/{file}', [ImageController::class, 'destroy'])->name('image.destroy');
 
             Route::get('workers', [WorkerController::class, 'index'])->name('workers.index');
             Route::get('workers/api-data', [WorkerController::class, 'apiData'])->name('workers.apiData');

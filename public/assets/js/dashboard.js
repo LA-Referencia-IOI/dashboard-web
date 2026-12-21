@@ -33,15 +33,3 @@ $(function () {
 function changeMenu() {
   $.post($("body").data("menu-url"));
 }
-
-function uploadImage(form) {
-  $.LoadingOverlay("show", {
-    imageColor: "#ccc",
-    text: "Uploading image…",
-    textColor: "#ccc",
-  });
-
-  setTimeout(() => {
-    $(form).submit();
-  }, 1000);
-}

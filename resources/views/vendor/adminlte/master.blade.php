@@ -108,8 +108,7 @@
 
     <script src="{{ asset('plugins/are-you-sure/jquery.are-you-sure.js?v=a87b8160-5be0-418e-b4b2-140d8a13def1') }}">
     </script>
-    <script src="//cdn.jsdelivr.net/npm/gasparesganga-jquery-loading-overlay@2.1.6/dist/loadingoverlay.min.js"></script>
-    <script src="{{ asset('assets/js/dashboard.js?v=3') }}"></script>
+    <script src="{{ asset('assets/js/dashboard.js?v=4') }}"></script>
 
     {{-- Custom Scripts --}}
     @yield('adminlte_js')

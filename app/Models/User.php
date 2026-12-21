@@ -38,11 +38,6 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
     ];
 
-    public function files()
-    {
-        return $this->belongsToMany(File::class)->orderBy('created_at', 'desc');
-    }
-
     public function settings($name = null)
     {
         if ($name) {
@@ -66,27 +61,9 @@ class User extends Authenticatable
         return optional($this->created_at)->format('Y-m-d H:i:s') ?? 'Unknown';
     }
 
-    public function getIdFromProfilePicture()
-    {
-        $image = $this->files()
-            ->where('highlight', '=', 1)
-            ->first();
-
-        return isset($image) ? $image->id : null;
-    }
-
     public function getProfileDescriptionAttribute()
     {
         return UserType::getDescription($this->profile);
-    }
-
-    public function getProfilePicture()
-    {
-        $image = $this->files()
-            ->where('highlight', '=', 1)
-            ->first();
-
-        return isset($image) ? asset('storage/' . $image->name) : asset('assets/images/user-default.png');
     }
 
     public function getProfileAlias()

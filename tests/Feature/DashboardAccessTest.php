@@ -193,7 +193,7 @@ class DashboardAccessTest extends TestCase
         $this->actingAs($user);
         $this->get('/dashboard/settings')->assertOk()
             ->assertSeeText('Last sign-in')->assertSeeText('Never')
-            ->assertSeeText('Choose profile picture')->assertDontSee('data-delete-url', false)
+            ->assertSeeText('Profile information')->assertDontSee('data-delete-url', false)
             ->assertDontSee('pt-BR');
         $this->get('/dashboard/user/edit/' . $user->id)->assertOk()
             ->assertSeeText('Confirm password')->assertSeeText('Basic information');

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Authority;
-use App\Models\File;
 use App\Models\Institution;
 use App\Models\Naan;
 use App\Models\User;
@@ -12,6 +11,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -65,7 +65,7 @@ class DashboardRolesTest extends TestCase
             'home.index', 'authorities.index', 'authorities.show', 'authorities.apiData',
             'authorities.balanceHistoryData', 'institutions.index', 'naans.index',
             'institutions.index-ark', 'arks.api.recent', 'arks.api.count', 'arks.api.metadata',
-            'settings.index', 'settings.update', 'settings.changeMenu', 'image.upload', 'image.destroy',
+            'settings.index', 'settings.update', 'settings.changeMenu',
             'workers.index', 'workers.apiData',
             'tests.api_health', 'tests.check_apis',
         ];
@@ -90,7 +90,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(52, $count);
+        $this->assertSame(50, $count);
     }
 
     /** @dataProvider profiles */
@@ -453,9 +453,6 @@ class DashboardRolesTest extends TestCase
         URL::forceRootUrl('http://gateway.test/admin');
         $admin = $this->account(0);
         $member = $this->account(2);
-        $picture = File::create(['name' => 'picture', 'size' => 1, 'extension' => 'png',
-            'path' => '/', 'type' => 'image/png', 'highlight' => 1]);
-        $admin->files()->attach($picture);
         $this->actingAs($admin)->post('http://internal.test/dashboard/naans', ['naan' => '12345', 'organization_name' => 'Example'])
             ->assertRedirect();
         $naan = Naan::firstOrFail();
@@ -463,7 +460,6 @@ class DashboardRolesTest extends TestCase
         foreach ([
             'users' => [route('users.destroy', $member), 'user ' . $member->email],
             'naans' => [route('naans.destroy', $naan), 'NAAN 12345'],
-            'settings' => [route('image.destroy', $picture), 'your profile picture'],
         ] as $page => [$url, $label]) {
             $response = $this->get('http://internal.test/dashboard/' . $page)->assertOk();
             $document = new \DOMDocument();
@@ -516,12 +512,38 @@ class DashboardRolesTest extends TestCase
             'password' => 'new-test-password', 'password_confirmation' => 'new-test-password',
         ])->assertRedirect();
         $this->assertTrue(password_verify('new-test-password', $member->fresh()->password));
+    }
 
-        $file = File::create(['name' => 'picture', 'size' => 1, 'extension' => 'png', 'path' => '/', 'type' => 'image/png']);
-        $other->files()->attach($file);
-        $this->putJson('/dashboard/image/' . $other->id . '/upload', ['userId' => $member->id])->assertForbidden();
-        $this->deleteJson('/dashboard/image/destroy/' . $file->id, ['model' => 'User', 'id' => $other->id])->assertForbidden();
-        $this->assertDatabaseCount('files', 1);
+    /** @dataProvider profiles */
+    public function test_profiles_ignore_existing_pictures_and_preserve_their_data(int $profile): void
+    {
+        $member = $this->account($profile);
+        $disk = Storage::fake('public');
+        $disk->put('sample.png', 'original bytes');
+        $file = ['name' => 'sample.png', 'size' => 14, 'extension' => 'png',
+            'path' => '/', 'type' => 'image/png', 'highlight' => 1];
+        $id = DB::table('files')->insertGetId($file);
+        $link = ['user_id' => $member->id, 'file_id' => $id];
+        DB::table('file_user')->insert($link);
+
+        $this->actingAs($member);
+        DB::enableQueryLog();
+        $this->get('/dashboard/settings')->assertOk()
+            ->assertSeeText($member->name)->assertSeeText($member->profile_description)
+            ->assertDontSee('sample.png')->assertDontSee('user-default.png')
+            ->assertDontSee('type="file"', false)->assertDontSee('loadingoverlay');
+        $this->put('/dashboard/settings/' . $member->id, ['name' => 'Updated', 'email' => $member->email])
+            ->assertRedirect(route('settings.index'));
+        $this->putJson("/dashboard/image/$member->id/upload")->assertNotFound();
+        $this->deleteJson("/dashboard/image/destroy/$id")->assertNotFound();
+        $queries = array_column(DB::getQueryLog(), 'query');
+        DB::disableQueryLog();
+        $this->assertDoesNotMatchRegularExpression('/\b(files|file_user)\b/i', implode("\n", $queries));
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'name' => 'Updated']);
+        $this->assertDatabaseHas('files', ['id' => $id] + $file);
+        $this->assertDatabaseHas('file_user', $link);
+        $this->assertSame('original bytes', $disk->get('sample.png'));
     }
 
     public function test_administrator_assigns_profiles_without_removing_the_last_administrator(): void

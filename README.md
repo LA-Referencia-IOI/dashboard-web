@@ -144,6 +144,11 @@ create accounts under **Users → New User**. New users default to Viewer.
 Review the [global profiles and rollout checks](docs/dashboard-review.md)
 before assigning Operator or Administrator.
 
+**My profile** lets users change their name, email and password. The sidebar
+shows the signed-in user's name and role. The Dashboard leaves existing
+picture files and database records untouched. See [personal settings](docs/dashboard-review.md#personal-settings)
+for the scope of direct file access.
+
 Laravel enforces permissions on each Dashboard route. Operators can manage
 local institutions and NAANs, inspect failures and export records. Only
 administrators can create authorities, authorize NAANs on chain, manage users,

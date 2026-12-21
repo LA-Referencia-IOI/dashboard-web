@@ -10,12 +10,9 @@
     {{-- Sidebar menu --}}
     <div class="sidebar">
         <div class="user-panel mt-3 pb-3 mb-3 d-flex">
-            <div class="image">
-                <img class="img-responsive img-circle elevation-2" src="{{ Auth::user()->getProfilePicture() }}"
-                    alt="{{ Auth::user()->name }}" title="{{ Auth::user()->name }}">
-            </div>
-            <div class="info">
-                <a href="#" class="d-block">{{ Auth::user()->name }}</a>
+            <div class="info text-truncate text-light">
+                <span class="d-block text-truncate">{{ Auth::user()->name }}</span>
+                <small>{{ Auth::user()->profile_description }}</small>
             </div>
         </div>
 

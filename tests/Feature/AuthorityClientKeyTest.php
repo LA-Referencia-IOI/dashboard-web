@@ -41,12 +41,6 @@ class AuthorityClientKeyTest extends TestCase
         Schema::create('settings', function (Blueprint $table) {
             $table->id(); $table->unsignedBigInteger('user_id'); $table->string('name'); $table->string('value')->nullable();
         });
-        Schema::create('files', function (Blueprint $table) {
-            $table->id(); $table->string('name'); $table->boolean('highlight')->default(false); $table->timestamps();
-        });
-        Schema::create('file_user', function (Blueprint $table) {
-            $table->unsignedBigInteger('user_id'); $table->unsignedBigInteger('file_id');
-        });
         $user = new User; $user->id = 1; $user->name = 'Operator'; $user->profile = 0;
         $this->actingAs($user);
     }
