@@ -41,12 +41,6 @@ class EventServiceProvider extends ServiceProvider
                     'text' => 'Network',
                     'route' => 'blockchains.index',
                 ]);
-                $event->menu->add('TESTING');
-                $event->menu->add([
-                    'icon' => 'fas fa-server',
-                    'text' => 'Server Tests',
-                    'route' => 'tests.index',
-                ]);
             }
             $event->menu->add('PROFILE');
 

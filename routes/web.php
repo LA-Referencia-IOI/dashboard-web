@@ -9,7 +9,7 @@ use App\Http\Controllers\Dashboard\AuthorityController;
 use App\Http\Controllers\Dashboard\ImageController;
 use App\Http\Controllers\Dashboard\ArkController;
 use App\Http\Controllers\Dashboard\SettingController;
-use App\Http\Controllers\Dashboard\TestController;
+use App\Http\Controllers\Dashboard\LivenessController;
 use App\Http\Controllers\Dashboard\NaanController;
 use App\Http\Controllers\Dashboard\ServerResourceController;
 use App\Http\Controllers\Dashboard\WorkerController;
@@ -88,10 +88,7 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::get('blockchain/backup-blockchain', [BlockchainController::class, 'backup'])->name('blockchains.backup_blockchain');
             Route::get('blockchain/logs/fetch', [BlockchainController::class, 'fetchLogs'])->name('blockchain.logs_fetch');
 
-            Route::get('tests', [TestController::class, 'index'])->name('tests.index');
-            Route::post('tests/run', [TestController::class, 'run'])->name('tests.run');
-            Route::get('tests/download', [TestController::class, 'download'])->name('tests.download');
-            Route::post('tests/api-health/update-url', [TestController::class, 'updateApiUrl'])->name('tests.update_api_url');
+            Route::post('tests/api-health/update-url', [LivenessController::class, 'updateApiUrl'])->name('tests.update_api_url');
         });
 
         Route::middleware('can:operate-dashboard')->group(function () {
@@ -143,8 +140,8 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::get('workers', [WorkerController::class, 'index'])->name('workers.index');
             Route::get('workers/api-data', [WorkerController::class, 'apiData'])->name('workers.apiData');
 
-            Route::get('tests/api-health', [TestController::class, 'apiHealth'])->name('tests.api_health');
-            Route::post('tests/api-health/check', [TestController::class, 'checkApis'])->name('tests.check_apis');
+            Route::get('tests/api-health', [LivenessController::class, 'apiHealth'])->name('tests.api_health');
+            Route::post('tests/api-health/check', [LivenessController::class, 'checkApis'])->name('tests.check_apis');
         });
     });
 

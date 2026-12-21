@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserType;
-use App\Http\Controllers\Dashboard\TestController;
+use App\Http\Controllers\Dashboard\LivenessController;
 use App\Models\User;
 use Tests\TestCase;
 
@@ -18,7 +18,7 @@ class LivenessPageTest extends TestCase
         ]);
         $this->be($this->userWithProfile(UserType::Administrator));
 
-        $view = (new TestController())->apiHealth();
+        $view = (new LivenessController())->apiHealth();
         $links = collect($view->getData()['observabilityLinks'])->keyBy('name');
 
         $this->assertSame([
@@ -40,7 +40,7 @@ class LivenessPageTest extends TestCase
         ]);
         $this->be($this->userWithProfile(UserType::User));
 
-        $view = (new TestController())->apiHealth();
+        $view = (new LivenessController())->apiHealth();
         $links = $view->getData()['observabilityLinks'];
 
         $this->assertCount(1, $links);

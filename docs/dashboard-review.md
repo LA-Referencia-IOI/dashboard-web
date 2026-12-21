@@ -36,13 +36,12 @@ records. Profiles apply to the entire Dashboard deployment.
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
 | Manage users and roles, remove registry records and modify local ARKs | Yes | No | No |
 | Wallets, transfers, network, logs, backups and health URL configuration | Yes | No | No |
-| Run integration tests and download their output | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
 gates control menus and actions. Operator access covers every institution.
-Creating a local NAAN never authorizes it on chain. The integration runner
-can register an authority, so it requires Administrator even when launched
-directly. Routine health checks exclude the wallet creation endpoint.
+Creating a local NAAN never authorizes it on chain. All profiles use
+the same read-only probes. Exercises that create or modify records belong
+in an isolated lab outside the Dashboard.
 Authority balance queries return live results to all profiles. Only an
 administrator's query can persist wallet details or balance history.
 
@@ -77,17 +76,19 @@ transaction to protect the last administrator.
 | Authority state | NAANs are attached locally before remote confirmation. Distinguish pending authorization from confirmed state. Check the registry before retrying. |
 | Workers | A failed errors request can look like zero failures. The full-status cache lock expires after 10 seconds while its request can take 30 seconds. Distinguish missing data from zero and test concurrent refreshes. |
 | Resources | Load average is labeled as a percentage. Disk usage measures the Dashboard filesystem. Ascending order with a limit of 30 selects the oldest samples. Clarify the scope and show the latest samples. |
-| Network and diagnostics | Logs and backup use fixed external destinations. The network-check API returns HTTP 404 even on its success branch. The integration runner does not implement Minter's signed requests. Review compatibility before running it. |
+| Network and diagnostics | Logs and backup use fixed external destinations. The network-check API returns HTTP 404 even on its success branch. |
 | Maintainability | Menu entries live in both configuration and the event provider. Form templates retain unrelated legacy branches. Consolidate only after deciding which actions to keep. |
 
 ## Verification scope
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 87 route gates and
-18 page responses for each current profile and legacy ID 1, including HTTP
+CSRF and a stripped gateway prefix. The role tests check all 84 route gates and
+17 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
-authorization, user management, ownership and the indirect integration runner.
+authorization, user management and ownership. Tests require HTTP 404 for the
+former runner, execution and log routes even for administrators. Simulated
+upstreams verify the method, destination and POST bodies of the eight probes.
 The three legacy rendering failures above came from a broader route check
 with sample records.
 
@@ -110,7 +111,7 @@ before the coordinator released the rows.
 All 12 cases preserved the successful actor as the sole administrator and
 verified the other account's deletion or new profile. The test uses Laravel
 routes and middleware with the lab session guard. It bypasses browser sign-in.
-The separate PHPUnit run passed 40 tests with 1,448 assertions.
+The separate PHPUnit run passed 45 tests with 1,452 assertions.
 
 Repeat the automated checks with the isolated setup in [development.md](development.md).
 Before rollout, verify login through the actual gateway, including a protected

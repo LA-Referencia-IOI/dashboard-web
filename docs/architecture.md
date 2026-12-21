@@ -30,7 +30,7 @@ all proxies, so network policy must restrict direct access to the application.
 | `app/Http/Controllers/Dashboard/AuthorityController.php` and `app/Services/AdminAuthorityApi.php` | Local authority records and Admin requests for registration, keys, ownership, retirement and transfers |
 | `app/Http/Controllers/Dashboard/ArkController.php` | Local ARK CRUD and exports; Admin count/recent and Resolver metadata proxies |
 | `app/Http/Controllers/Dashboard/WorkerController.php` | Minter worker status and error views; full status is cached for 30 seconds |
-| `app/Http/Controllers/Dashboard/TestController.php` | Interactive service checks and a test flow with external effects |
+| `app/Http/Controllers/Dashboard/LivenessController.php` | Service health checks and links to observability tools |
 | `app/Models/`, `database/migrations/` | Local users, authorities, NAANs, institutions, accounts, ARKs and related records |
 | `config/services.php` | Admin, Resolver and observability URL configuration |
 
@@ -55,18 +55,21 @@ The seeded example accounts must be changed or disabled before exposure.
 Admin requests in `AdminAuthorityApi` use Laravel's HTTP client and do not
 configure a client certificate. Admin's optional mTLS gate requires a separately
 configured trusted TLS/proxy path when enabled. Minter DARK2 request signing is
-a separate mechanism. The Dashboard test flow currently supplies an authority
-header but does not construct DARK2 signatures, so signed Minter mode can reject
-its mutations.
+a separate mechanism.
 
-## Test and health functions
+## Liveness and external tests
 
-The test page is an active workflow, not merely a health probe. Its controller can
-create an authority, authorize a NAAN, reserve an ARK and submit metadata before
-polling publication and resolution. Run it only against a suitable deployment and
-understand its effects first. Health checks report the result of their individual
-HTTP or RPC calls; they do not certify publication, replication or recovery.
-The controller stores its latest test output under Laravel's storage directory.
+The existing `/dashboard/tests/api-health` URL remains available. Loading
+the page or refreshing it asks the server to check eight configured services.
+The server selects the URLs and request bodies and does not follow redirects.
+Six probes use GET. The two POSTs read the Besu block number
+(`eth_blockNumber`) and Kubo identity (`/api/v0/id`). Results describe service
+responses at the time of the check. They cannot establish publication,
+replication or recovery.
+
+Run exercises that write data using a separate test client in an isolated lab.
+The Dashboard no longer serves the Server Tests page, its run action or its
+log download. Existing test logs are left untouched.
 
 ## Persistence and recovery
 

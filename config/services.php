@@ -4,7 +4,12 @@ return [
 
     'dark' => [
         'rpc_url' => env('BLOCK_NUMBER'),
+        'liveness_url' => env('LIVENESS'),
         'admin_api_url' => env('ADMIN_API_BASE_URL'),
+        'minter_api_url' => env('MINTER_BASE_URL'),
+        'store_api_url' => env('STORE_API_BASE_URL'),
+        'ipfs_api_url' => env('IPFS_API_BASE_URL'),
+        'cluster_api_url' => env('IPFS_CLUSTER_API_URL'),
         'resolver_api_url' => env('RESOLVER_BASE_URL'),
         'grafana_url' => env('GRAFANA_URL'),
         'prometheus_url' => env('PROMETHEUS_URL'),

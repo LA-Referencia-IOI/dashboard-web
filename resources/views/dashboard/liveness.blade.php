@@ -74,23 +74,23 @@
                             </tr>
                         </thead>
                         <tbody id="apiTableBody">
-                            @foreach($apis as $i => $api)
-                            <tr id="row-{{ $api['env'] }}">
-                                <td>{{ $i + 1 }}</td>
+                            @foreach($apis as $env => $api)
+                            <tr id="row-{{ $env }}">
+                                <td>{{ $loop->iteration }}</td>
                                 <td><strong>{{ $api['name'] }}</strong></td>
-                                <td><code>{{ $api['env'] }}</code></td>
+                                <td><code>{{ $env }}</code></td>
                                 @can('operate-dashboard')
                                     <td><small>{{ $api['url'] ?? 'Not configured' }}</small></td>
                                 @endcan
-                                <td id="status-{{ $api['env'] }}">
+                                <td id="status-{{ $env }}">
                                     <span class="badge badge-secondary"><i class="fas fa-question-circle"></i> Pending</span>
                                 </td>
-                                <td id="code-{{ $api['env'] }}">-</td>
-                                <td id="time-{{ $api['env'] }}">-</td>
-                                <td id="msg-{{ $api['env'] }}">-</td>
+                                <td id="code-{{ $env }}">-</td>
+                                <td id="time-{{ $env }}">-</td>
+                                <td id="msg-{{ $env }}">-</td>
                                 @can('administer-dashboard')
                                     <td>
-                                        <button class="btn btn-xs btn-outline-primary edit-url-btn" data-env="{{ $api['env'] }}" data-url="{{ $api['url'] ?? '' }}" data-name="{{ $api['name'] }}" title="Edit URL">
+                                        <button class="btn btn-xs btn-outline-primary edit-url-btn" data-env="{{ $env }}" data-url="{{ $api['url'] ?? '' }}" data-name="{{ $api['name'] }}" title="Edit URL">
                                             <i class="fas fa-pencil-alt"></i>
                                         </button>
                                     </td>
@@ -114,11 +114,11 @@
         btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Checking...');
 
         // Reset all rows to "Checking..."
-        @foreach($apis as $api)
-            $('#status-{{ $api["env"] }}').html('<span class="badge badge-info"><i class="fas fa-spinner fa-spin"></i> Checking</span>');
-            $('#code-{{ $api["env"] }}').text('-');
-            $('#time-{{ $api["env"] }}').text('-');
-            $('#msg-{{ $api["env"] }}').text('-');
+        @foreach($apis as $env => $api)
+            $('#status-{{ $env }}').html('<span class="badge badge-info"><i class="fas fa-spinner fa-spin"></i> Checking</span>');
+            $('#code-{{ $env }}').text('-');
+            $('#time-{{ $env }}').text('-');
+            $('#msg-{{ $env }}').text('-');
         @endforeach
 
         $.ajax({

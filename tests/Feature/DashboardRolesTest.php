@@ -83,7 +83,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(87, $count);
+        $this->assertSame(84, $count);
     }
 
     /** @dataProvider profiles */
@@ -95,7 +95,7 @@ class DashboardRolesTest extends TestCase
         foreach ($pages as $path) {
             $this->get('/dashboard/' . $path)->assertOk();
         }
-        foreach (['users', 'user/create', 'authority/create', 'accounts', 'blockchains', 'blockchain/create', 'tests'] as $path) {
+        foreach (['users', 'user/create', 'authority/create', 'accounts', 'blockchains', 'blockchain/create'] as $path) {
             $this->get('/dashboard/' . $path)->assertStatus($admin ? 200 : 403);
         }
         foreach (['naan/create', 'workers/errors'] as $path) {
@@ -106,10 +106,10 @@ class DashboardRolesTest extends TestCase
         $health = $this->get('/dashboard/tests/api-health');
         $naan = $this->get('/dashboard/naans');
         if ($admin) {
-            $menu->assertSeeText('New authority')->assertSeeText('Users')->assertSeeText('Server Tests');
+            $menu->assertSeeText('New authority')->assertSeeText('Users');
             $health->assertSee('edit-url-btn');
         } else {
-            $menu->assertDontSeeText('New authority')->assertDontSeeText('Users')->assertDontSeeText('Server Tests');
+            $menu->assertDontSeeText('New authority')->assertDontSeeText('Users');
             $health->assertDontSee('edit-url-btn');
         }
         if ($operate) {
@@ -119,6 +119,19 @@ class DashboardRolesTest extends TestCase
             $health->assertDontSeeText('Grafana')->assertDontSeeText('Prometheus');
             $naan->assertDontSeeText('New NAAN');
         }
+    }
+
+    /** @dataProvider profiles */
+    public function test_platform_test_runner_is_absent_for_every_profile(int $profile): void
+    {
+        $this->actingAs($this->account($profile));
+        $this->get('/dashboard/tests/api-health')->assertOk()->assertDontSeeText('Server Tests');
+        $this->get('/dashboard/tests')->assertNotFound();
+        $this->postJson('/dashboard/tests/run')->assertNotFound();
+        $this->get('/dashboard/tests/download')->assertNotFound();
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('authorities', 0);
+        $this->assertDatabaseCount('naans', 0);
     }
 
     public function test_unrecognized_profiles_cannot_open_the_dashboard(): void
@@ -140,7 +153,6 @@ class DashboardRolesTest extends TestCase
             $this->get($base)->assertOk()->assertDontSeeText('Complete registration')
                 ->assertDontSeeText('Edit details')->assertDontSeeText('Add NAANs');
             $this->postJson('/dashboard/authority/create', ['name' => 'Another'])->assertForbidden();
-            $this->postJson('/dashboard/tests/run')->assertForbidden();
             $this->postJson('/dashboard/tests/api-health/update-url')->assertForbidden();
             $this->postJson('/dashboard/user/create')->assertForbidden();
             $this->getJson('/dashboard/account/transfer-funds')->assertForbidden();
@@ -169,6 +181,46 @@ class DashboardRolesTest extends TestCase
         $this->actingAs($this->account(0))->getJson($url)->assertOk();
         $this->assertSame('example-wallet', $authority->fresh()->wallet_address);
         $this->assertSame(1, $authority->balanceHistories()->count());
+    }
+
+    public function test_liveness_only_sends_the_eight_configured_read_probes(): void
+    {
+        config([
+            'services.dark.rpc_url' => 'http://rpc.test/',
+            'services.dark.liveness_url' => 'http://rpc.test/liveness',
+            'services.dark.admin_api_url' => 'http://admin.test/',
+            'services.dark.minter_api_url' => 'http://minter.test',
+            'services.dark.resolver_api_url' => 'http://resolver.test',
+            'services.dark.store_api_url' => 'http://store.test',
+            'services.dark.ipfs_api_url' => 'http://kubo.test',
+            'services.dark.cluster_api_url' => 'http://cluster.test',
+        ]);
+        $this->actingAs($this->account(0));
+        $this->get('/dashboard/tests/api-health')->assertOk()->assertSeeText('http://admin.test/');
+        Http::assertNothingSent();
+
+        $this->postJson('/dashboard/tests/api-health/check', [
+            'url' => 'http://unexpected.test', 'method' => 'POST', 'body' => ['change' => true],
+        ])->assertOk()->assertJsonCount(8);
+
+        Http::assertSentCount(8);
+        foreach ([
+            'http://rpc.test/liveness', 'http://admin.test/api/v1/admin/status',
+            'http://minter.test/health', 'http://resolver.test/health', 'http://store.test/health',
+            'http://cluster.test/id',
+        ] as $url) {
+            Http::assertSent(function ($request) use ($url) {
+                return $request->method() === 'GET' && $request->url() === $url;
+            });
+        }
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST' && $request->url() === 'http://rpc.test'
+                && $request->data() === ['jsonrpc' => '2.0', 'method' => 'eth_blockNumber', 'params' => [], 'id' => 1];
+        });
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST' && $request->url() === 'http://kubo.test/api/v0/id'
+                && $request->data() === [];
+        });
     }
 
     public function test_health_checks_do_not_probe_wallet_creation_or_expose_urls_to_viewers(): void

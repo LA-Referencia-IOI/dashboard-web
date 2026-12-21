@@ -81,8 +81,9 @@ php artisan config:clear
 php artisan test
 ```
 
-The unit/feature suite is distinct from the Dashboard's live platform-test page,
-which calls upstream services and can create on-chain and Minter test records.
+Keep end-to-end exercises that create authorities, authorize NAANs or mint
+ARKs outside the Dashboard. Use a separate test client and an isolated lab
+with explicit test credentials. The Dashboard has no web test runner.
 
 ### Concurrent administrator changes on MySQL
 

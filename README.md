@@ -6,11 +6,10 @@ for the complete local stack, signed requests and component iteration.
 Laravel 8 + AdminLTE administration application of the dARK platform. It manages
 authorities, institutions, NAANs, ARK identifiers, accounts and wallets, the
 blockchain node configuration, and the metadata/replication worker overview. It
-also hosts the platform liveness page ("dARK Liveness") and the end-to-end
-platform tests.
+also displays service status and latency on the **dARK Liveness** page.
 
 See [architecture and operational boundaries](docs/architecture.md) for local
-state, upstream calls, authentication and the effects of the test page.
+state, upstream calls, authentication and the scope of service checks.
 
 For PHP, assets, isolated databases and tests, see
 [Dashboard development](docs/development.md). The managed runtime uses a staged
@@ -96,6 +95,10 @@ The navigation menu links the **dARK Liveness** page (route
   `PROMETHEUS_URL` and `BLOCK_EXPLORER_URL`; a link without a configured URL
   renders a disabled "Not configured" button.
 
+The Dashboard does not run end-to-end tests that change platform data.
+Use an external client in an isolated lab for workflows that create authorities,
+authorize NAANs or mint ARKs. Liveness alone cannot verify those workflows.
+
 ### Authentication and exposure
 
 The Dashboard uses English. Self-registration is disabled. Administrators
@@ -106,7 +109,7 @@ before assigning Operator or Administrator.
 Laravel enforces permissions on each Dashboard route. Operators can manage
 local institutions and NAANs, inspect failures and export records. Only
 administrators can create authorities, authorize NAANs on chain, manage users,
-change keys, transfer funds or PIDs, or run the integration test. The roles
+change keys, or transfer funds or PIDs. The roles
 apply across the deployment. They do not limit visibility to one institution.
 
 The Admin API's optional mTLS gate defaults to disabled. The Dashboard's
