@@ -120,6 +120,13 @@ The Dashboard does not run end-to-end tests that change platform data.
 Use an external client in an isolated lab for workflows that create authorities,
 authorize NAANs or mint ARKs. Liveness alone cannot verify those workflows.
 
+### Service logs and backups
+
+Use the deployer's **Logs** view (F6) to select a deployment and service.
+Follow the [backup guide](https://github.com/LA-Referencia-IOI/dark-deployer/blob/main/docs/backup-configured-workflow.md)
+to choose and verify structural or application-data backups. Administrators
+and operators can review Minter worker errors under **Workers**.
+
 ### Authentication and exposure
 
 The Dashboard uses English. Self-registration is disabled. Administrators

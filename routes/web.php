@@ -61,11 +61,8 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::get('blockchain/create', [BlockchainController::class, 'create'])->name('blockchains.create');
             Route::get('blockchain/edit/{blockchain}', [BlockchainController::class, 'edit'])->name('blockchains.edit');
             Route::post('blockchain/create', [BlockchainController::class, 'store'])->name('blockchains.store');
-            Route::put('blockchain/{blockchain}', [BlockchainController::class, 'update'])->name('blockchains.update');
+            Route::put('blockchain/{blockchain}', [BlockchainController::class, 'update'])->whereNumber('blockchain')->name('blockchains.update');
             Route::delete('blockchain/destroy/{blockchain}', [BlockchainController::class, 'destroy'])->name('blockchains.destroy');
-            Route::get('blockchain/logs', [BlockchainController::class, 'showLogs'])->name('blockchains.log');
-            Route::get('blockchain/backup-blockchain', [BlockchainController::class, 'backup'])->name('blockchains.backup_blockchain');
-            Route::get('blockchain/logs/fetch', [BlockchainController::class, 'fetchLogs'])->name('blockchain.logs_fetch');
         });
 
         Route::middleware('can:operate-dashboard')->group(function () {

@@ -9,8 +9,6 @@ use App\Services\AdminAuthorityApi;
 use App\Models\Blockchain;
 use App\Models\MasterBalanceHistory;
 use App\Models\WalletTransfer;
-use Illuminate\Support\Facades\Http;
-use Carbon\Carbon;
 
 class BlockchainController extends Controller
 {
@@ -44,86 +42,6 @@ class BlockchainController extends Controller
             'current_balance' => $currentBalance === null ? 'Unavailable' : number_format($currentBalance, 4) . ' dark',
         ]);
     }
-
-    public function showLogs()
-    {
-
-        return view($this->viewPath .'monitor');
-    }
-
-    public function fetchLogs()
-    {
-        $apiUrl = "http://api-01.dark-pid.net/monitor-logs";
-
-        try {
-            $response = Http::get($apiUrl);
-            if ($response->failed()) {
-                die("Error fetching logs from API: " . $response->status());
-            }
-
-            $logs = $response->body();
-
-            $logsArray = explode("\n", trim($logs));
-            if (empty($logsArray)) {
-                return 'No logs found or empty response from API.';
-            }
-
-            $logHtml = '';
-            foreach ($logsArray as $line) {
-                $logHtml .= '<div class="log-line">' . htmlspecialchars($line) . '</div>';
-            }
-
-            return $logHtml;
-
-        } catch (\Exception $e) {
-            die("Error fetching logs from API: " . $e->getMessage());
-        }
-    }
-
-    public function backup()
-    {
-        $apiUrl = "http://api-01.dark-pid.net/backup-bc";
-        $pathQuerry = "?path=/home/ubuntu/backup-darkpid"; 
-
-        $endpoint = $apiUrl.$pathQuerry;
-        // dd($endpoint);
-
-        try {
-    
-            $response = Http::get($endpoint);
-            // checking the request
-            if ($response->failed()) {
-                die("Error fetching logs from API: " . $response->status());
-            }
-
-            $resp = $response->json();
-
-            $totalFiles = $resp["totalFiles"];
-
-            $lastModified = $resp["lastModified"];
-
-            $lastModified = Carbon::parse($lastModified);
-
-            $lastModified = $lastModified->format('F d, Y H:i:s') . ' UTC+0'; 
-
-            $folderSizeMB = $resp["folderSizeMB"];
-
-            $folderSizeGB = $folderSizeMB / 1024;
-
-            $folderSizeMB = number_format($folderSizeGB, 2);
-                
-        } catch (\Exception $e) {
-            // die("Error fetching logs from API: " . $e->getMessage());
-            $totalFiles = 'undefined';
-
-            $lastModified = 'undefined';
-
-            $folderSizeMB = 'undefined';
-        }
-
-        return view($this->viewPath .'backup', compact('totalFiles', 'lastModified', 'folderSizeMB'));
-    }
-
 
     public function create()
     {

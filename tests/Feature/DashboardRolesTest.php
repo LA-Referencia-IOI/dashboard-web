@@ -88,7 +88,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(61, $count);
+        $this->assertSame(58, $count);
     }
 
     /** @dataProvider profiles */
@@ -122,6 +122,16 @@ class DashboardRolesTest extends TestCase
             $health->assertDontSeeText('Grafana')->assertDontSeeText('Prometheus');
             $naan->assertDontSeeText('New NAAN');
         }
+    }
+
+    /** @dataProvider profiles */
+    public function test_log_and_backup_endpoints_are_absent_for_every_profile(int $profile): void
+    {
+        $this->actingAs($this->account($profile));
+        $this->get('/dashboard/blockchain/logs')->assertNotFound();
+        $this->getJson('/dashboard/blockchain/logs/fetch')->assertNotFound();
+        $this->get('/dashboard/blockchain/backup-blockchain')->assertNotFound();
+        Http::assertNothingSent();
     }
 
     /** @dataProvider profiles */

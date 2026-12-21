@@ -9,7 +9,6 @@
         </div>
     @endif
     <a href="{{ route('blockchains.create') }}" class="btn btn-custom btn-sm" style="margin-bottom: 10px;">NEW NETWORK</a>
-    <a href="{{ route('blockchains.log') }}" class="btn btn-custom btn-sm" style="margin-bottom: 10px;">BLOCKCHAIN LOG</a>
 
     {{-- ── Master Wallet Evolution Chart ───────────────────────────────── --}}
     <div class="box box-solid">

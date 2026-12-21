@@ -34,7 +34,7 @@ records. Profiles apply to the entire Dashboard deployment.
 | Create and edit institutions under existing authorities and maintain local NAANs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
 | Manage users and roles and remove registry records | Yes | No | No |
-| Authority funding, master wallet, network, logs and backups | Yes | No | No |
+| Authority funding, master wallet and network | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
 gates control menus and actions. Operator access covers every institution.
@@ -163,18 +163,25 @@ Keep shared Laravel scheduler jobs for other commands. No database migration
 is required. The original migration and the `server_resource_histories` table
 remain in place. The Dashboard no longer reads or writes those rows.
 
+## Operational diagnostics
+
+Service logs and backup operations belong to the deployer. The Dashboard
+exposes worker diagnostics to administrators and operators. Tests verify
+that requests for log and backup endpoints return 404 for every profile
+without sending external requests.
+
 ## Other findings for a separate change
 
 | Area | Finding and follow-up |
 | --- | --- |
-| Network and diagnostics | Logs and backup use fixed external destinations. The network-check API returns HTTP 404 even on its success branch. |
+| Network | The network-check API returns HTTP 404 even on its success branch. |
 | Maintainability | Menu entries live in both configuration and the event provider. Form templates retain unrelated legacy branches. Consolidate only after deciding which actions to keep. |
 
 ## Verification scope
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 61 route gates and
+CSRF and a stripped gateway prefix. The role tests check all 58 route gates and
 15 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the
