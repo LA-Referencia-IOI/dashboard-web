@@ -1,25 +1,5 @@
 @extends('adminlte::auth.auth-page', ['auth_type' => 'login'])
 
-@php($password_reset_url = View::getSection('password_reset_url') ?? config('adminlte.password_reset_url', 'password/reset'))
-@php($dashboard_url = View::getSection('dashboard_url') ?? config('adminlte.dashboard_url', 'home'))
-
-@if (config('adminlte.use_route_url', false))
-    @php($password_reset_url = $password_reset_url ? route($password_reset_url) : '')
-    @php($dashboard_url = $dashboard_url ? route($dashboard_url) : '')
-@else
-    @php($password_reset_url = $password_reset_url ? url($password_reset_url) : '')
-    @php($dashboard_url = $dashboard_url ? url($dashboard_url) : '')
-@endif
-
-@section('css')
-    <style>
-        body {
-            background-color: {{ config('seed.lock_background_color') }};
-        }
-
-    </style>
-@endsection
-
 @section('auth_body')
     <div class="col-md-5">
         <img src="{{ asset('assets/images/lock.jpg') }}" alt="login" class="login-card-img">
@@ -56,7 +36,6 @@
                     {{ __('adminlte::adminlte.sign_in') }}
                 </button>
             </form>
-            @include('vendor.adminlte.auth.footer-nav')
         </div>
     </div>
 @stop

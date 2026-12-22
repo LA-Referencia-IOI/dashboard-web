@@ -109,17 +109,3 @@ body {
         margin-bottom: 24px;
     }
 }
-
-.login-card-footer-nav a {
-    font-size: 14px;
-    color: #919aa3;
-}
-
-.footer-link {
-    position: absolute;
-    bottom: 1rem;
-    text-align: center;
-    width: 100%;
-}
-
-/*# sourceMappingURL=login.css.map */

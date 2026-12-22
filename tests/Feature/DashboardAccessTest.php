@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
@@ -45,6 +48,92 @@ class DashboardAccessTest extends TestCase
         $this->assertDatabaseCount('users', 0);
         $this->get('/login')->assertOk()->assertDontSee('/register');
         $this->get('/password/reset')->assertOk()->assertSeeText('Enter your email address');
+    }
+
+    public function test_disabled_email_verification_and_scaffold_pages_have_no_routes(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->administrator());
+        foreach (['verification.notice', 'verification.verify', 'verification.resend'] as $name) {
+            $this->assertFalse(Route::has($name));
+        }
+        $this->get('/email/verify')->assertNotFound();
+        $this->get('/email/verify/1/unused')->assertNotFound();
+        $this->post('/email/resend')->assertNotFound();
+        $this->get('/home')->assertNotFound();
+        Notification::assertNothingSent();
+    }
+
+    public function test_password_confirmation_still_requires_the_current_password(): void
+    {
+        $this->get('/password/confirm')->assertRedirect(route('login'));
+        $this->actingAs($this->administrator())->get('/password/confirm')
+            ->assertOk()->assertSeeText('Enter your password to continue');
+        $this->postJson('/password/confirm', ['password' => 'wrong'])->assertJsonValidationErrors('password');
+        $this->postJson('/password/confirm', ['password' => 'test-password'])
+            ->assertNoContent()->assertSessionHas('auth.password_confirmed_at');
+    }
+
+    public function publicRoots(): array
+    {
+        return [['https://gateway.test/admin'], ['https://dashboard.test']];
+    }
+
+    /** @dataProvider publicRoots */
+    public function test_reset_link_works_once_through_the_public_gateway(string $root): void
+    {
+        Notification::fake();
+        URL::forceRootUrl($root);
+        URL::forceScheme('https');
+        if ($prefix = parse_url($root, PHP_URL_PATH)) {
+            $this->withHeaders([
+                'X-Forwarded-Host' => parse_url($root, PHP_URL_HOST),
+                'X-Forwarded-Proto' => 'https',
+                'X-Forwarded-Prefix' => $prefix,
+            ]);
+        }
+        $user = $this->administrator();
+        $user->update(['email' => 'test+dashboard@example.org']);
+        $this->get('http://internal.test/password/reset')->assertOk()
+            ->assertSee('action="' . $root . '/password/email"', false);
+        $this->post('http://internal.test/password/email', ['email' => $user->email])
+            ->assertSessionHasNoErrors()->assertSessionHas('status');
+        Notification::assertSentTo($user, ResetPassword::class);
+        $notification = Notification::sent($user, ResetPassword::class)->sole();
+        $link = $notification->toMail($user)->actionUrl;
+        $this->assertStringStartsWith($root . '/password/reset/', $link);
+
+        // Only submit the fields that the browser actually receives after the gateway strips /admin.
+        $page = $this->get('http://internal.test' . substr($link, strlen($root)))->assertOk()
+            ->assertSee('action="' . $root . '/password/reset"', false);
+        $document = new \DOMDocument();
+        $document->loadHTML($page->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $fields = [];
+        foreach ($document->getElementsByTagName('input') as $input) {
+            $fields[$input->getAttribute('name')] = $input->getAttribute('value');
+        }
+        $this->assertSame($user->email, $fields['email'] ?? null);
+        $this->assertSame($notification->token, $fields['token'] ?? null);
+        $this->assertArrayHasKey('password', $fields);
+        $this->assertArrayHasKey('password_confirmation', $fields);
+        $fields['password'] = $fields['password_confirmation'] = 'updated-test-password';
+        $this->post('http://internal.test/password/reset', ['email' => 'different@example.org'] + $fields)
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->assertTrue(Hash::check('test-password', $user->fresh()->password));
+
+        $this->post('http://internal.test/password/reset', $fields)
+            ->assertSessionHasNoErrors()->assertRedirect($root . '/dashboard');
+        $this->assertAuthenticatedAs($user);
+        $this->post('http://internal.test/logout')->assertRedirect();
+        $this->assertGuest();
+        $fields['password'] = $fields['password_confirmation'] = 'another-test-password';
+        $this->post('http://internal.test/password/reset', $fields)->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->assertTrue(Hash::check('updated-test-password', $user->fresh()->password));
+        $this->post('http://internal.test/login', ['email' => $user->email, 'password' => 'updated-test-password'])
+            ->assertRedirect($root . '/dashboard');
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_administrator_can_still_create_an_account_from_users(): void
@@ -172,7 +261,7 @@ class DashboardAccessTest extends TestCase
         $this->assertFileExists(public_path('frontEnd/images/ark-type.png'));
         $this->get('http://internal.test/login')->assertOk()->assertSee('http://gateway.test/admin/assets/js/dashboard.js', false)
             ->assertDontSee('bootstrap-datepicker')->assertDontSee('bootstrap-wysihtml5')
-            ->assertDontSee('jquery-mask')->assertDontSee('icheck-material');
+            ->assertDontSee('jquery-mask')->assertDontSee('icheck-material')->assertDontSee('icheck-bootstrap');
         Http::assertNothingSent();
     }
 

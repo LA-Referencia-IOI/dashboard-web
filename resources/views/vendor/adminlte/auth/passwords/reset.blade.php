@@ -8,8 +8,6 @@
     @php($password_reset_url = $password_reset_url ? url($password_reset_url) : '')
 @endif
 
-@section('auth_header', __('adminlte::adminlte.password_reset_message'))
-
 @section('auth_body')
     <div class="col-md-5">
         <img src="{{ asset('assets/images/reset.jpg') }}" alt="login" class="login-card-img">
@@ -26,6 +24,12 @@
             <form action="{{ $password_reset_url }}" method="post">
                 @csrf
                 <input type="hidden" name="token" value="{{ $token }}">
+                <div class="form-group">
+                    <label for="email">{{ __('adminlte::adminlte.email') }}</label>
+                    <input id="email" name="email" type="email" autocomplete="email" required
+                        value="{{ old('email', $email) }}" class="form-control @error('email') is-invalid @enderror">
+                    @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
                 <div class="form-group mb-4">
                     <label for="password">
                         {{ __('adminlte::adminlte.password') }}
@@ -58,7 +62,6 @@
                     {{ __('adminlte::adminlte.reset_password') }}
                 </button>
             </form>
-            @include('vendor.adminlte.auth.footer-nav')
         </div>
     </div>
 @stop

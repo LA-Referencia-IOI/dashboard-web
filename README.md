@@ -29,9 +29,37 @@ committed source snapshot; edits to the original checkout need an explicit updat
 
 ## Deployment
 
-dashboard-web is deployed by the [dark-deployer](https://github.com/LA-Referencia-IOI/dark-deployer) from an operator inventory (format `dark-operator-inventory` v3; see the [inventory reference](https://github.com/LA-Referencia-IOI/dark-deployer/blob/main/examples/operator-inventory/README.md)). The deployer resolves the inventory, renders one Docker Compose project per machine and applies it through guided operations (`./deploy.sh operation plan`, `apply`, `resume`; see the [deployer documentation](https://github.com/LA-Referencia-IOI/dark-deployer/blob/main/docs/deployer.md)). The Dashboard runs on `ambientum/php:8.0-nginx` with a MySQL 8.0 database; images and the source branch (default `main`) come from the catalog and `overrides.components`. Runtime environment variables are generated from the inventory, not edited by hand. There is no standalone docker-compose file in this component.
+Use [dark-deployer](https://github.com/LA-Referencia-IOI/dark-deployer)
+for every installation and update, including sandbox deployments. Select the
+Dashboard and its public gateway route in the [v3 inventory](https://github.com/LA-Referencia-IOI/dark-deployer/blob/main/examples/operator-inventory/README.md).
+The deployer resolves the component revision, renders configuration and
+coordinates the services on each machine.
 
-The rendered application bundle contains three services for this component:
+For a new deployment, open **Inventories** in `./deploy.sh tui` or run
+these commands from the dark-deployer checkout. Replace the placeholders
+with the inventory path and the IDs returned by the plan.
+
+```bash
+./deploy.sh preflight-operator --inventory INVENTORY
+./deploy.sh operation plan --kind install --inventory INVENTORY
+./deploy.sh operation show --deployment DEPLOYMENT_ID --operation OPERATION_ID
+```
+
+Review the scope and resolve any blockers before approving the operation.
+Use **Apply** in the TUI or run the approved operation from the CLI.
+
+```bash
+./deploy.sh operation apply --deployment DEPLOYMENT_ID --operation OPERATION_ID
+```
+
+For an interrupted operation, inspect the recorded result and use **Resume**
+on the same operation. For an existing installation, prepare an **Update**
+and review migration requirements separately. See the [operator guide](https://github.com/LA-Referencia-IOI/dark-deployer/blob/main/docs/deployer.md).
+The component installer `install.py` has been removed. Replace external
+calls to it with this workflow. Preserve the existing application key and
+database when updating.
+
+### Managed services
 
 | Service             | Role                                                                                                        |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -217,24 +245,24 @@ so only trusted proxies should be able to reach its application listener.
 
 For a new database, dark-deployer creates a single Administrator. Configure
 the name and email with `applications.dashboards.<id>.initial_admin`. The
-default login is `admin@dashboard.invalid`. The installer reports the path
-of the local 0600 JSON file containing the temporary password. Retrieve it
-on the creating controller and change it on first login. Remove the file
-after confirming the new login. No password is shipped in this repository.
+default login is `admin@dashboard.invalid`. On the controller that created
+the account, open **Deployments → Summary → Dashboard credentials**. Select
+the web service if prompted. Copy the temporary password and change it on
+first login. Remove the local credential file after verifying the new login.
+See [initial Dashboard access](https://github.com/LA-Referencia-IOI/dark-deployer/blob/main/docs/deployer/inventory.md#initial-dashboard-access).
 
 Migrations and seeds never create users. The [access review](docs/dashboard-review.md)
 describes the database receipt, recovery behavior and checks for existing installations.
 
-### Legacy installer
+### Password recovery
 
-`install.py` automated the previous docker-compose-based setup. That compose
-file was removed when deployment moved to the operator-inventory deployer, so the standalone
-flow (creating `.env` from `.env.example` and running `docker compose up`) no
-longer applies. The script retains a managed mode: with
-`DARK_DEPLOYER_MANAGED_COMPOSE=1` it skips container startup and performs its
-dependency/migration steps against deployer-managed containers. The v3
-pipeline does not invoke this script — dependency installation and migrations
-are handled by the `dashboard-migrate` service.
+With outbound mail configured and a reachable account email, open
+`/password/reset` under the Dashboard's public URL, for example
+`/admin/password/reset`. Follow the emailed link and confirm the account
+email on the form. A successful reset consumes the token. The default
+initial administrator address cannot receive mail. Use the first-login
+procedure above for a newly provisioned administrator.
+
 ## Authority public keys for Minter access
 
 Authority creation accepts an optional Ed25519 public key (OpenSSH

@@ -6,9 +6,14 @@ records. Profiles apply to the entire Dashboard deployment.
 
 ## Entry and language
 
-- Public self-registration is disabled. Neither GET nor POST at `/register`
-  is routed. The password reset routes remain registered. Existing users
-  sign in as before. Administrators create accounts through **Users → New User**.
+- Administrators create accounts through **Users → New User**. Public
+  registration and email verification have no routes, controllers or
+  application templates. Password confirmation, reset and mandatory
+  first-login rotation remain active. No account data was migrated.
+- The reset notification uses the absolute named route once. Applying
+  `url()` to Laravel's relative reset path could repeat the public prefix.
+  The form includes the email from the link. Laravel checks it against
+  the token before accepting a new password.
 - The UI uses English, including Laravel validation, AdminLTE,
   profile forms, dialogs and feedback. There is no language selector.
   User content, record metadata, external responses and stored identifiers
@@ -707,3 +712,29 @@ Two concurrent refreshes made one simulated Minter request.
   its receipt. Replaying after sender interruption remained blocked.
 
 No migration or live service was required.
+
+### Authentication cleanup and installation review
+
+The managed deployment uses `dashboard-migrate` for dependencies and
+migrations and `dashboard:bootstrap-admin` for the first account on a new
+dataset. No active deployer recipe invoked the old component installer.
+Its standalone Compose file was absent, and the managed branch still
+rewrote configuration, regenerated the application key and ran migrations.
+The script was inspected without executing it. External jobs must use
+[dark-deployer](../README.md#deployment) instead.
+
+The unused registration image and scaffold pages were removed, including
+the unrouted Home controller with a debug stop. The active Dashboard Home
+controller remains in its Dashboard namespace. The old static registration
+image URL is no longer supplied by the component.
+
+Local checks on PHP 8.3.32 and SQLite passed 222 tests with 3,210 assertions,
+21 Node tests and a two-process cache check. Blade compilation succeeded.
+All 60 routes matched the previous revision, including HTTP methods,
+controllers and middleware, with and without the previous configuration cache.
+
+The reset test generated the mail action URL using a simulated notification
+at the site root and behind a gateway stripping `/admin`. It read the
+rendered form, rejected a different email, reset the password, rejected
+token reuse and authenticated with the new password. No mail was delivered
+and no deployment was contacted.

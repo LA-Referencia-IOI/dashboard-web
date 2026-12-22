@@ -1,20 +1,5 @@
 @extends('adminlte::auth.auth-page', ['auth_type' => 'login'])
 
-@section('adminlte_css_pre')
-    <link rel="stylesheet" href="{{ asset('vendor/icheck-bootstrap/icheck-bootstrap.min.css') }}">
-@stop
-
-@section('auth_header', __('adminlte::adminlte.login_message')) 
-
-@section('css')
-    <style>
-        body {
-            background-color: {{ config('seed.login_background_color') }};
-        }
-
-    </style>
-@endsection
-
 @section('auth_body')
     <div class="col-md-7">
         <img src="{{ asset('assets/images/login.png') }}" alt="login" class="login-card-img">
@@ -61,7 +46,6 @@
                     {{ __('adminlte::adminlte.sign_in') }}
                 </button>
             </form>
-            @include('vendor.adminlte.auth.footer-nav')
         </div>
     </div>
 @stop

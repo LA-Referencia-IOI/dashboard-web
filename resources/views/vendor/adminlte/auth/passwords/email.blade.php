@@ -11,17 +11,6 @@
     @php($password_email_url = $password_email_url ? url($password_email_url) : '')
 @endif
 
-@section('auth_header', __('adminlte::adminlte.password_reset_message'))
-
-@section('css')
-    <style>
-        body {
-            background-color: {{ config('seed.reset_background_color') }};
-        }
-
-    </style>
-@endsection
-
 @section('auth_body')
     <div class="col-md-5">
         <img src="{{ asset('assets/images/reset.jpg') }}" alt="login" class="login-card-img">
@@ -63,7 +52,6 @@
                 </button>
             </form>
             <a href="{{ $login_url }}" class="forgot-password-link">{{ __('adminlte::adminlte.sign_in') }}</a>
-            @include('vendor.adminlte.auth.footer-nav')
         </div>
     </div>
 @stop
