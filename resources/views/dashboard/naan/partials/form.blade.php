@@ -4,8 +4,8 @@
             <h3 class="authority-subheading mb-3">Namespace & organization</h3>
             <div class="form-group">
                 <label for="naan-naan">NAAN</label>
-                <input type="text" id="naan-naan" name="naan" class="form-control @error('naan') is-invalid @enderror" placeholder="Enter NAAN" value="{{ ($linked ?? false) ? $naan->naan : old('naan', $naan->naan ?? '') }}" @if($linked ?? false) readonly @endif>
-                @if($linked ?? false)
+                <input type="text" id="naan-naan" name="naan" class="form-control @error('naan') is-invalid @enderror" placeholder="Enter NAAN" value="{{ $linked ? $naan->naan : old('naan', $naan->naan ?? '') }}" @if($linked) readonly @endif>
+                @if($linked)
                     <small class="form-text text-muted">This number is linked to an authority and cannot be changed.</small>
                 @endif
                 @error('naan')
@@ -53,8 +53,8 @@
             <div class="form-group">
                 <label for="naan-status">Status</label>
                 <select id="naan-status" name="status" class="form-control @error('status') is-invalid @enderror">
-                    <option value="active" {{ old('status', $naan->status ?? '') == 'active' ? 'selected' : '' }}>Active</option>
-                    <option value="inactive" {{ old('status', $naan->status ?? '') == 'inactive' ? 'selected' : '' }}>Inactive</option>
+                    <option value="active" {{ old('status', $naan->status ?? 'active') == 'active' ? 'selected' : '' }}>Active</option>
+                    <option value="inactive" {{ old('status', $naan->status ?? 'active') == 'inactive' ? 'selected' : '' }}>Inactive</option>
                 </select>
                 @error('status')
                     <div class="invalid-feedback">{{ $message }}</div>

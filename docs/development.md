@@ -121,6 +121,33 @@ A coordinator holds both rows until InnoDB reports two distinct waiting threads.
 A timeout, unexpected redirect, missing wait, incorrect account state or missing
 403 fails the test. Expect four result lines and a final `PASS` line.
 
+### Concurrent NAAN changes on MySQL
+
+Run [the NAAN concurrency test](../tests/Integration/naan-concurrency.php)
+separately from PHPUnit. Use a disposable MySQL 8 instance on loopback with
+InnoDB and Performance Schema enabled. Create an empty `dashboard_naans_test`
+database for each run. Give the lab user migration and data access to that
+database and SELECT on `performance_schema.data_lock_waits` and
+`performance_schema.data_locks`. Use PHP with PDO MySQL and `proc_open`.
+
+In an uncached test checkout, provide the lab's `DB_PORT`, `DB_USERNAME`
+and `DB_PASSWORD`. Leave `DATABASE_URL` and `DB_SOCKET` unset.
+
+```bash
+export APP_ENV=testing APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=dashboard_naans_test
+export CACHE_DRIVER=array SESSION_DRIVER=array QUEUE_CONNECTION=sync
+php tests/Integration/naan-concurrency.php
+```
+
+The test refuses a nonempty database and runs the application migrations.
+Two PHP processes submit Laravel requests as separate administrators. A test
+listener holds the first request at its row lock until MySQL reports the
+second waiting for that primary key. Admin API is simulated with an existing
+permission. Each case checks both HTTP results, the registry fields and
+the authority link. Expect six InnoDB waits and a final `PASS` line.
+Discard the disposable database after the run.
+
 ## Deliver a change
 
 Commit in this repository, update the Dashboard source pin in the lab inventory,

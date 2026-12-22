@@ -236,9 +236,15 @@ by Tabler's settings layout (https://preview.tabler.io/settings.html): explicit
 page and section headings, explanatory subtitles, neutral panels, blue actions
 and consistent spacing. Actions remain in the section body or footer.
 
-The NAAN registry list, creation and editing pages share the registry design
-partial with authorities. Page/section headings, action placement, tables and
-forms use the same local styles. NAAN form labels link to their inputs.
+### NAAN registry
+
+Administrators and operators use the same form to create and edit local NAANs.
+The number keeps its leading zeros. Once a NAAN is linked to an authority,
+its number is read-only and Delete is unavailable. The remaining fields
+stay editable. Only administrators can delete unlinked NAANs. If a new link
+appears while the page is open, the Dashboard refuses deletion and explains
+why. These local actions never grant or revoke blockchain permissions.
+See [local NAAN registry](docs/dashboard-review.md#local-naan-registry).
 
 ### Authority creation retries
 

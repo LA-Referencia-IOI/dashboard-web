@@ -12,6 +12,9 @@
     <header class="authority-page-heading"><h1>NAAN registry</h1><p>Manage registered namespaces and their organization details.</p></header>
     <div class="row">
         <div class="col-12">
+            @error('naan')
+                <div class="alert alert-warning" role="alert">{{ $message }}</div>
+            @enderror
             @if (session('success'))
                 <div class="alert alert-success alert-dismissible">
                     <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
@@ -65,12 +68,16 @@
                                                 <i class="fas fa-edit"></i> Edit
                                             </a>
                                             @can('administer-dashboard')
-                                                <button type="button" class="btn btn-sm btn-outline-danger"
-                                                    data-toggle="modal" data-target="#confirm-delete"
-                                                    data-delete-url="{{ route('naans.destroy', $naan) }}"
-                                                    data-delete-label="NAAN {{ $naan->naan }}">
-                                                    <i class="fas fa-trash"></i> Delete
-                                                </button>
+                                                @if($naan->authorities_exists)
+                                                    <span class="text-muted ml-2">Linked to an authority</span>
+                                                @else
+                                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                                        data-toggle="modal" data-target="#confirm-delete"
+                                                        data-delete-url="{{ route('naans.destroy', $naan) }}"
+                                                        data-delete-label="NAAN {{ $naan->naan }}">
+                                                        <i class="fas fa-trash"></i> Delete
+                                                    </button>
+                                                @endif
                                             @endcan
                                         </td>
                                     @endcan

@@ -46,7 +46,7 @@ Menu visibility follows the gates enforced independently on the routes.
 | Detailed worker failures, Grafana and Prometheus links, service URLs | Yes | Yes | No |
 | Create and edit institutions under existing authorities and maintain local NAANs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
-| Manage users and roles and remove registry records | Yes | No | No |
+| Manage users and roles, delete institutions and unlinked local NAANs | Yes | No | No |
 | Authority funding and Master Wallet | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
@@ -158,18 +158,38 @@ These checks require no database migration or changes to roles.
 
 ## NAAN authorization and worker monitoring
 
-Both NAAN forms check the current authority in Admin API before submitting
-changes. A confirmed permission can be linked locally without another POST.
+The single and batch authorization actions check the current authority in
+Admin API before submitting changes. A confirmed permission can be linked
+locally without another POST.
 After a lost reply or server error, the Dashboard reads the registry once.
 It never automatically resends the authorization. A batch reports confirmed
 and unresolved numbers separately. Retry unresolved numbers from **Add NAANs**
 after checking the authority. The form also lists historical local links that
 lack on-chain permission. Opening the form leaves existing records intact.
 
-A linked NAAN keeps its number. Administrators and operators can still edit
-organization and contact fields. The editor and the local link operation lock
-the same NAAN row during their local writes. Remote calls run outside that
-transaction. No schema change or automatic historical repair is required.
+### Local NAAN registry
+
+Create and edit use the same Blade form and `NaanRequest`. Both persist only
+validated fields. The number remains a string, including leading zeros.
+Editing excludes only the route-bound row from the uniqueness check.
+An omitted status on creation uses the database default of `active`.
+
+Administrators and operators can edit organization, contact, template, status
+and registration details. A local link to any authority, including an inactive
+one, prevents renumbering and deletion. The list checks for links in the
+registry query and hides Delete on linked rows. Only an administrator can
+delete an unlinked NAAN.
+
+The editor, deletion handler and local authorization step lock the same NAAN
+row before checking or changing its links. If a link appeared after the list
+was opened, deletion returns a validation error and preserves the row and
+all links. The browser returns to the list with a message. JSON clients get
+HTTP 422. Registry edits and deletions make no Admin requests. This guard
+covers local associations only. It cannot identify an on-chain permission
+that has no local link, and deleting a free row never revokes a permission.
+No migration or historical repair is required.
+
+### Worker monitoring
 
 Worker views distinguish an unavailable observation from zero permanent
 failures. The errors page displays filtered and overall totals separately.
@@ -398,3 +418,36 @@ The lost-reply test checks the method and URL of each call for all three writes.
 The isolated PHP 8.3.32 run passed 20 authority tests with 132 assertions.
 The full suite passed 141 tests with 2,043 assertions, all 10 Node tests and
 the two-process cache check. This run used no live blockchain or MySQL server.
+
+### NAAN registry checks
+
+On PHP 8.3.32, `php vendor/bin/phpunit --filter NaanAuthorizationTest` passed
+12 tests with 117 assertions. Cases included a link added between listing
+and deletion, a direct JSON request, an inactive authority, a list with both
+linked and unlinked rows, and shared form validation. The full suite passed
+145 tests with 2,107 assertions, 10 Node tests and the two-process cache check.
+These tests used disposable SQLite and simulated services. The stale-page
+test exercises the order of requests without measuring MySQL lock contention.
+
+### Concurrent NAAN changes on MySQL
+
+The [integration test](development.md#concurrent-naan-changes-on-mysql)
+passed three times on fresh MySQL 8.0.46 instances with InnoDB,
+`REPEATABLE-READ` and PHP 8.3.32. Each of the 18 cases observed a lock
+wait on the NAAN primary key in Performance Schema before releasing
+the first request. The test checked the database after both requests ended.
+
+| First request | Waiting request | HTTP in order | Final state | Passed |
+| --- | --- | --- | --- | ---: |
+| Link | Delete | 200 / 422 | Original number and link preserved | 3/3 |
+| Delete | Link | 302 / 409 | Row removed, no link | 3/3 |
+| Link | Renumber | 200 / 422 | Original number, details and link preserved | 3/3 |
+| Renumber | Link | 302 / 409 | New number saved, no link to the old number | 3/3 |
+| Link | Edit contact | 200 / 302 | Link, updated organization and email saved | 3/3 |
+| Edit contact | Link | 302 / 200 | Updated organization, email and link saved | 3/3 |
+
+HTTP 302 redirected to the NAAN list after a successful local write.
+HTTP 409 means the original row disappeared or changed number before the
+Dashboard could attach it. Admin API reported an existing permission through
+a test double. The test covers local MySQL consistency. It makes no claim
+about concurrent blockchain submissions or changes to remote permissions.

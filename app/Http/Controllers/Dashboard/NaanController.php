@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Http\Requests\Dashboard\NaanRequest;
 use App\Models\Naan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -12,29 +12,18 @@ class NaanController extends Controller
 {
     public function index()
     {
-        $naans = Naan::all();
+        $naans = Naan::withExists('authorities')->get();
         return view('dashboard.naan.index', compact('naans'));
     }
 
     public function create()
     {
-        return view('dashboard.naan.create');
+        return view('dashboard.naan.form', ['naan' => new Naan(), 'linked' => false]);
     }
 
-    public function store(Request $request)
+    public function store(NaanRequest $request)
     {
-        $request->validate([
-            'naan' => 'required|string|unique:naans,naan',
-            'organization_name' => 'required|string',
-            'organization_acronym' => 'nullable|string',
-            'target_url_template' => 'nullable|string',
-            'contact_name' => 'nullable|string',
-            'contact_email' => 'nullable|email',
-            'status' => 'nullable|string',
-            'registered_at' => 'nullable|date',
-        ]);
-
-        Naan::create($request->all());
+        Naan::create($request->validated());
 
         return redirect()->route('naans.index')->with('success', 'NAAN created successfully.');
     }
@@ -42,21 +31,12 @@ class NaanController extends Controller
     public function edit(Naan $naan)
     {
         $linked = $naan->authorities()->exists();
-        return view('dashboard.naan.edit', compact('naan', 'linked'));
+        return view('dashboard.naan.form', compact('naan', 'linked'));
     }
 
-    public function update(Request $request, Naan $naan)
+    public function update(NaanRequest $request, Naan $naan)
     {
-        $data = $request->validate([
-            'naan' => 'required|string|unique:naans,naan,' . $naan->id,
-            'organization_name' => 'required|string',
-            'organization_acronym' => 'nullable|string',
-            'target_url_template' => 'nullable|string',
-            'contact_name' => 'nullable|string',
-            'contact_email' => 'nullable|email',
-            'status' => 'nullable|string',
-            'registered_at' => 'nullable|date',
-        ]);
+        $data = $request->validated();
 
         DB::transaction(function () use ($naan, $data) {
             $current = Naan::lockForUpdate()->findOrFail($naan->id);
@@ -73,7 +53,18 @@ class NaanController extends Controller
 
     public function destroy(Naan $naan)
     {
-        $naan->delete();
+        DB::transaction(function () use ($naan) {
+            // The assignment and edit paths lock this same row. Recheck the
+            // link here because the list may predate a new authorization.
+            $current = Naan::lockForUpdate()->findOrFail($naan->id);
+            if ($current->authorities()->exists()) {
+                throw ValidationException::withMessages([
+                    'naan' => "NAAN {$current->naan} cannot be deleted while linked to an authority.",
+                ])->redirectTo(route('naans.index'));
+            }
+            $current->delete();
+        });
+
         return redirect()->route('naans.index')->with('success', 'NAAN deleted successfully.');
     }
 }

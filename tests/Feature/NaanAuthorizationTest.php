@@ -139,4 +139,74 @@ class NaanAuthorizationTest extends TestCase
         $this->put($url, ['naan' => '12345', 'organization_name' => 'Updated'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('naans', ['id' => $this->naan->id, 'naan' => '12345', 'organization_name' => 'Updated']);
     }
+
+    public function test_link_added_after_opening_the_list_prevents_deletion(): void
+    {
+        Http::fake();
+        $delete = route('naans.destroy', $this->naan);
+        $this->get(route('naans.index'))->assertOk()->assertSee($delete);
+        $this->authority->naans()->attach($this->naan);
+
+        $this->delete($delete)->assertRedirect(route('naans.index'))->assertSessionHasErrors('naan');
+        $this->get(route('naans.index'))->assertOk()
+            ->assertSeeText('NAAN 01234 cannot be deleted while linked to an authority.')
+            ->assertDontSee($delete);
+        $this->deleteJson($delete)->assertStatus(422)->assertJsonValidationErrors('naan');
+        $this->assertDatabaseHas('naans', ['id' => $this->naan->id, 'naan' => '01234']);
+        $this->assertDatabaseHas('authority_naan', [
+            'authority_id' => $this->authority->id, 'naan_id' => $this->naan->id,
+        ]);
+        Http::assertNothingSent();
+    }
+
+    public function test_an_administrator_can_delete_only_the_unlinked_row_in_a_mixed_list(): void
+    {
+        Http::fake();
+        $this->authority->update(['status' => 'disabled']);
+        $this->authority->naans()->attach($this->naan);
+        $other = Naan::create(['naan' => '00102', 'organization_name' => 'Other']);
+        $this->get(route('naans.index'))->assertOk()
+            ->assertSeeText('Linked to an authority')
+            ->assertDontSee(route('naans.destroy', $this->naan))
+            ->assertSee(route('naans.edit', $this->naan))
+            ->assertSee(route('naans.destroy', $other));
+        $this->delete(route('naans.destroy', $other))->assertRedirect(route('naans.index'))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('naans', ['id' => $other->id]);
+        $this->assertDatabaseHas('naans', ['id' => $this->naan->id]);
+        $this->assertDatabaseCount('authority_naan', 1);
+        Http::assertNothingSent();
+    }
+
+    public function test_create_and_edit_use_the_same_form_with_their_own_method_and_defaults(): void
+    {
+        $this->get(route('naans.create'))->assertOk()->assertViewIs('dashboard.naan.form')
+            ->assertSeeText('New NAAN')->assertSee('action="' . route('naans.store') . '"', false)
+            ->assertDontSee('value="PUT"', false)->assertSee('value="active" selected', false);
+        $this->post(route('naans.store'), [
+            'naan' => '00123', 'organization_name' => 'Test', 'authority_id' => $this->authority->id,
+            'id' => 999, 'status' => 'inactive', 'contact_email' => 'test@example.org',
+        ])->assertSessionHasNoErrors();
+        $created = Naan::where('naan', '00123')->firstOrFail();
+        $this->assertNotEquals(999, $created->id);
+        $this->assertDatabaseCount('authority_naan', 0);
+        $this->get(route('naans.edit', $created))->assertOk()->assertViewIs('dashboard.naan.form')
+            ->assertSeeText('Edit NAAN')->assertSee('action="' . route('naans.update', $created) . '"', false)
+            ->assertSee('name="_method" value="PUT"', false)->assertSee('value="00123"', false)
+            ->assertSee('value="inactive" selected', false)->assertSee('test@example.org');
+    }
+
+    public function test_both_forms_reject_duplicates_and_invalid_contact_fields(): void
+    {
+        $other = Naan::create(['naan' => '00999', 'organization_name' => 'Other']);
+        $data = [
+            'naan' => '01234', 'organization_name' => str_repeat('x', 256),
+            'contact_email' => 'invalid', 'registered_at' => 'invalid', 'status' => null,
+        ];
+        $errors = array_keys($data);
+        $this->postJson(route('naans.store'), $data)->assertStatus(422)->assertJsonValidationErrors($errors);
+        $this->putJson(route('naans.update', $other), $data)->assertStatus(422)->assertJsonValidationErrors($errors);
+        $this->assertDatabaseCount('naans', 2);
+        $this->assertSame('00999', $other->fresh()->naan);
+    }
 }
