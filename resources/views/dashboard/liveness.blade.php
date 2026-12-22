@@ -2,18 +2,12 @@
 
 @section('title', 'dARK Liveness')
 
-@section('content')
-    <div class="row pt-4">
-        <div class="col-12">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-                <div>
-                    <h1 class="h3 mb-1">dARK Liveness</h1>
-                    <p class="text-muted mb-0">Read-only checks of the configured endpoints. HTTP 200 can still indicate a degraded service.</p>
-                </div>
-            </div>
-        </div>
-    </div>
+@section('content_header')
+    <h1 class="h3 mb-1">dARK Liveness</h1>
+    <p class="text-muted mb-0">Read-only checks of the configured endpoints. HTTP 200 can still indicate a degraded service.</p>
+@endsection
 
+@section('content')
     <div class="row">
         @foreach($observabilityLinks as $link)
             <div class="col-lg-4 col-md-6 mb-3">
@@ -47,9 +41,9 @@
 
     <div class="row">
         <div class="col-md-12">
-            <div class="card mt-3">
+            <div class="card card-outline card-secondary">
                 <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                    <h3 class="card-title mb-0"><i class="fas fa-heartbeat"></i> Current Status</h3>
+                    <h2 class="card-title mb-0"><i class="fas fa-heartbeat"></i> Current Status</h2>
                     <button id="checkAllBtn" class="btn btn-sm btn-light">
                         <i class="fas fa-sync-alt"></i> Refresh Status
                     </button>
@@ -58,26 +52,26 @@
                     <table class="table table-striped table-hover mb-0">
                         <thead class="thead-dark">
                             <tr>
-                                <th style="width: 5%">#</th>
-                                <th style="width: 15%">Service</th>
-                                <th style="width: 15%">Setting</th>
+                                <th scope="col">#</th>
+                                <th scope="col">Service</th>
+                                <th scope="col">Setting</th>
                                 @can('operate-dashboard')
-                                    <th style="width: 30%">URL</th>
+                                    <th scope="col">URL</th>
                                 @endcan
-                                <th style="width: 10%">Status</th>
-                                <th style="width: 8%">HTTP</th>
-                                <th style="width: 8%">Latency</th>
-                                <th style="width: 9%">Diagnostic</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">HTTP</th>
+                                <th scope="col">Latency</th>
+                                <th scope="col">Diagnostic</th>
                             </tr>
                         </thead>
                         <tbody id="apiTableBody">
                             @foreach($apis as $env => $api)
                             <tr data-probe="{{ $env }}">
                                 <td>{{ $loop->iteration }}</td>
-                                <td><strong>{{ $api['name'] }}</strong></td>
+                                <th scope="row">{{ $api['name'] }}</th>
                                 <td><code>{{ $env }}</code></td>
                                 @can('operate-dashboard')
-                                    <td><small>{{ $api['url'] ?? 'Not configured' }}</small></td>
+                                    <td class="text-break"><small>{{ $api['url'] ?? 'Not configured' }}</small></td>
                                 @endcan
                                 <td data-field="status">
                                     <span class="badge badge-secondary"><i class="fas fa-question-circle"></i> Pending</span>

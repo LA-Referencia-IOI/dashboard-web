@@ -21,7 +21,8 @@ records. Profiles apply to the entire Dashboard deployment.
   expired tokens still receive HTTP 419 with a link back to sign-in.
 - The home page requests the latest block and counts NAANs. The block
   card links to the configured Block Explorer for all profiles.
-  The ARK count and worker status are still loaded separately.
+  The browser loads the ARK count and lightweight worker status separately.
+  The failure card shows a cached total or **Not checked** with a link to Workers.
 
 ## Sidebar navigation
 
@@ -234,8 +235,11 @@ failures. The errors page displays filtered and overall totals separately.
 Only a valid full status is cached for 30 seconds. Refresh uses a 35-second
 lease for a 30-second HTTP timeout. A concurrent caller waits up to five
 seconds for an in-flight refresh before reporting temporary unavailability.
-The file cache coordinates processes sharing its directory. The overview,
-partial status and failure lists remain uncached.
+The file cache coordinates processes sharing its directory. The lightweight
+heartbeat, partial status and failure lists remain uncached. Home reads
+only the aggregate from the current Minter snapshot. A cache miss, expired
+entry or failed refresh leaves the total unknown. Reading it never renews
+the entry or exposes the stored diagnostics.
 
 The status endpoint applies `operate-dashboard` after the lookup, including
 refreshes and cache hits. Operator and Administrator keep the full Minter
@@ -351,7 +355,13 @@ remain in place. The Dashboard no longer reads or writes those rows.
 
 ## Liveness diagnostics
 
-The eight probes remain read-only. Only HTTP 200 with a valid body can
+The eight probes run sequentially in display order. Each configured
+endpoint receives one read-only request with a 15-second timeout. Home
+uses the same block request and response validation with a five-second
+timeout. Both pages display the exact decimal height with thousands
+separators and reject values outside the supported integer range.
+
+Only HTTP 200 with a valid body can
 produce Online. A 503 may still explain which dependency failed. The
 Dashboard reports known fields and numeric JSON-RPC error codes. It omits
 SQL messages, transport exception text and arbitrary upstream details.
@@ -636,3 +646,21 @@ awaiting durability (one due and one scheduled). The recorded cycle had four
 observed CIDs at target and two below. The operator diagnostics remained
 absent from the Viewer response. These are synthetic observations, not a
 measurement of live replicas.
+
+### Home and Liveness regression checks
+
+The local PHP suite passed 211 tests with 2,998 assertions on PHP 8.3
+and SQLite. All 21 Node tests passed with simulated browser elements.
+Two concurrent refreshes shared a single 12-second simulated Minter call.
+
+- Fourteen response cases exercise both pages, including genesis, an exact
+  height above 2^53, mismatched IDs, errors alongside a result, partial
+  responses and redirects. The eight Liveness requests matched the order
+  of the displayed results.
+- Home read a 29-second-old snapshot without extending it. After 31 seconds
+  the page showed **Not checked**. Tests covered a different Minter URL,
+  zero failures, failed refresh, cache failure and Viewer access.
+- Browser script tests checked the two lightweight requests, enabled worker
+  counts, a degraded status with live heartbeats and unavailable responses.
+
+These checks used local HTTP doubles. No deployed service was contacted.

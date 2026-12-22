@@ -74,6 +74,53 @@ class WorkerMonitoringTest extends TestCase
         return $data;
     }
 
+    public function test_home_reads_only_the_current_minter_snapshot_without_loading_or_extending_it(): void
+    {
+        config(['services.dark.rpc_url' => null]);
+        Http::fake(['*' => Http::response($this->diagnostics())]);
+        $this->get('/dashboard')->assertOk()->assertSeeText('Not checked')
+            ->assertSeeText('Check workers')->assertSee(route('workers.index'));
+        Http::assertNothingSent();
+
+        $this->getJson(self::FULL)->assertOk();
+        $this->travel(29)->seconds();
+        $this->get('/dashboard')->assertOk()->assertViewHas('permanentFailures', 3)
+            ->assertSee('<p class="h3">3</p>', false)->assertSee(route('workers.errors'))
+            ->assertDontSee('internal chain diagnostic');
+        $this->signInAs(2);
+        $this->get('/dashboard')->assertOk()->assertSeeText('Workers snapshot')
+            ->assertViewHas('permanentFailures', 3)->assertDontSee(route('workers.errors'))
+            ->assertDontSee('internal PID')->assertDontSee('internal chain diagnostic');
+
+        $url = config('services.dark.worker_status_url');
+        config(['services.dark.worker_status_url' => 'http://other.test/status']);
+        $this->get('/dashboard')->assertOk()->assertSeeText('Not checked');
+        config(['services.dark.worker_status_url' => $url]);
+        $this->travel(2)->seconds();
+        $this->get('/dashboard')->assertOk()->assertSeeText('Not checked');
+        Http::assertSentCount(1);
+    }
+
+    public function test_home_distinguishes_a_cached_zero_from_a_failed_refresh(): void
+    {
+        config(['services.dark.rpc_url' => null]);
+        Http::fakeSequence()->push($this->status())->pushStatus(503);
+        $this->getJson(self::FULL)->assertOk();
+        $this->get('/dashboard')->assertOk()->assertViewHas('permanentFailures', 0)
+            ->assertSeeText('Workers snapshot')->assertDontSeeText('Not checked');
+        $this->getJson(self::FULL . '&refresh=1')->assertStatus(503);
+        $this->get('/dashboard')->assertOk()->assertSeeText('Not checked')->assertDontSeeText('Workers snapshot');
+        Http::assertSentCount(2);
+    }
+
+    public function test_home_stays_available_if_the_worker_cache_is_not_configured_correctly(): void
+    {
+        config(['services.dark.rpc_url' => null, 'cache.default' => 'missing-store']);
+        Http::fake();
+        $this->get('/dashboard')->assertOk()->assertSeeText('Not checked')->assertDontSee('missing-store');
+        Http::assertNothingSent();
+    }
+
     public function test_viewer_projection_applies_after_cache_reads_and_refreshes_in_both_directions(): void
     {
         $body = $this->diagnostics();

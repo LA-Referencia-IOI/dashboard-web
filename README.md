@@ -97,6 +97,16 @@ Open **Operations → Workers** for process status and queue counts. Viewer
 receives aggregate observations. Operator and Administrator can also inspect
 internal diagnostics in the status JSON and open the detailed failure list.
 
+Home uses a lightweight heartbeat check. The count includes enabled workers
+with a heartbeat, even while sleeping or paused. **Worker status** reflects
+Minter's overall assessment. A paused worker can still have a heartbeat.
+
+**Permanent failures** shows the total from the current Workers snapshot
+when Home loads. The snapshot expires after 30 seconds. **Not checked**
+means no current total is available. Select **Check workers** to see the
+full status. Opening Home never triggers a full status request or extends
+the snapshot lifetime. Only Operator and Administrator can open **View failures**.
+
 The replication card separates ARKs awaiting publication from published
 ARKs awaiting durability confirmation. **Due** includes eligible retries.
 **Scheduled** means the next check is in the future. A pending confirmation
@@ -127,6 +137,12 @@ For service checks, open
   and operators) and **Block Explorer** (all profiles) — taken from `GRAFANA_URL`,
   `PROMETHEUS_URL` and `BLOCK_EXPLORER_URL`. Missing URLs appear as disabled
   "Not configured" buttons.
+
+Home and Liveness validate the same JSON-RPC response for **Latest block**.
+A height of zero is valid. Both pages reject redirects, mismatched request
+IDs and responses containing an error. Home waits up to five seconds for
+the height. Liveness checks configured endpoints in order, one at a time,
+with a 15-second timeout per request.
 
 Read the **Status** and **Diagnostic** columns together. A service can answer
 HTTP 200 while reporting a failed dependency. **Degraded** means Minter or

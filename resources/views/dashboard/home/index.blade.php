@@ -3,139 +3,126 @@
 @section('title', 'Dashboard')
 
 @section('content_header')
-    <h5>
-        Welcome, {{ auth()->user()->name }} · {{ now()->format('d/m/Y') }}
-    </h5>
+    <h1 class="h3 mb-1">Welcome, {{ auth()->user()->name }}</h1>
+    <p class="text-muted mb-0">{{ now()->format('d M Y') }}</p>
 @endsection
 
 @section('content')
     @if (session('message'))
         <div class="alert alert-{{ session('code') }} alert-dismissible">
             <h4>Attention!</h4>
-            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">×</button>
             {{ session('message') }}
         </div>
     @endif
     <div class="row">
-        <div class="col-2">
-            <div class="small-box bg-purple">
-            <div class="inner">
-                <h3>NAANs<sup style="font-size: 20px"></sup> </h3>
-                <p>{{ $countNaans }}</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-fw fa-hashtag"></i>
-            </div>
-            <a href="{{route('naans.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card card-outline card-primary h-100 mb-0">
+                <div class="card-body">
+                    <h2 class="h5">NAANs</h2>
+                    <p class="h3">{{ number_format($countNaans) }}</p>
+                    <a href="{{ route('naans.index') }}">View NAANs</a>
+                </div>
             </div>
         </div>
-        <div class="col-2">
-            <div class="small-box bg-info">
-            <div class="inner">
-                <h3>Published ARKs</h3>
-                <p id="arks-count-display"><i class="fas fa-spinner fa-spin"></i> Loading...</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-fw fa-link"></i>
-            </div>
-            <a href="{{route('arks.index')}}" class="small-box-footer">See ARKs <i class="fas fa-arrow-circle-right"></i></a>
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card card-outline card-primary h-100 mb-0">
+                <div class="card-body">
+                    <h2 class="h5">Published ARKs</h2>
+                    <p class="h3" id="arks-count-display" aria-live="polite">Loading…</p>
+                    <a href="{{ route('arks.index') }}">See ARKs</a>
+                </div>
             </div>
         </div>
-        <div class="col-2">
-            <div class="small-box bg-purple">
-            <div class="inner">
-                <h3>Latest block</h3>
-
-                <p>{{ $blockNumber }}</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-fw fa-spinner"></i>
-            </div>
-            @if ($explorerUrl)
-                <a href="{{ $explorerUrl }}" class="small-box-footer" target="_blank" rel="noopener noreferrer">
-                    Block Explorer <i class="fas fa-external-link-alt"></i>
-                </a>
-            @endif
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card card-outline card-primary h-100 mb-0">
+                <div class="card-body">
+                    <h2 class="h5">Latest block</h2>
+                    <p class="h3 text-break">{{ $blockNumber }}</p>
+                    @if ($explorerUrl)
+                        <a href="{{ $explorerUrl }}" target="_blank" rel="noopener noreferrer">
+                            Block Explorer <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+                        </a>
+                    @endif
+                </div>
             </div>
         </div>
-        <div class="col-2">
-            <div class="small-box bg-success" id="workers-card">
-            <div class="inner">
-                <h3 id="workers-count"><i class="fas fa-spinner fa-spin" style="font-size:1.5rem"></i></h3>
-                <p>Workers</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-fw fa-cogs"></i>
-            </div>
-            <a href="{{route('workers.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card card-outline card-secondary h-100 mb-0">
+                <div class="card-body">
+                    <h2 class="h5">Enabled workers alive</h2>
+                    <p class="h3" id="workers-count" aria-live="polite">Loading…</p>
+                    <a href="{{ route('workers.index') }}">View workers</a>
+                </div>
             </div>
         </div>
-        <div class="col-2">
-            <div class="small-box bg-warning">
-            <div class="inner">
-                <h3 id="processing-count"><i class="fas fa-spinner fa-spin" style="font-size:1.5rem"></i></h3>
-                <p>Status</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-fw fa-layer-group"></i>
-            </div>
-            <a href="{{route('workers.index')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card card-outline card-secondary h-100 mb-0" id="workers-card">
+                <div class="card-body">
+                    <h2 class="h5">Worker status</h2>
+                    <p class="h3" id="processing-count" aria-live="polite">Loading…</p>
+                    <a href="{{ route('workers.index') }}">View worker status</a>
+                </div>
             </div>
         </div>
-        <div class="col-2">
-            <div class="small-box bg-danger">
-            <div class="inner">
-                <h3>Errors<sup style="font-size: 20px"></sup></h3>
-                <p>Permanent failures</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-fw  fa-wrench"></i>
-            </div>
-            @can('operate-dashboard')
-                <a href="{{route('workers.errors')}}" class="small-box-footer">View <i class="fas fa-arrow-circle-right"></i></a>
-            @endcan
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card card-outline card-{{ is_null($permanentFailures) ? 'secondary' : ($permanentFailures ? 'danger' : 'success') }} h-100 mb-0">
+                <div class="card-body">
+                    <h2 class="h5">Permanent failures</h2>
+                    @if (is_null($permanentFailures))
+                        <p class="h3">Not checked</p>
+                        <a href="{{ route('workers.index') }}">Check workers</a>
+                    @else
+                        <p class="h3">{{ number_format($permanentFailures) }}</p>
+                        <span class="text-muted">Workers snapshot · </span>
+                        @can('operate-dashboard')
+                            <a href="{{ route('workers.errors') }}">View failures</a>
+                        @else
+                            <a href="{{ route('workers.index') }}">View workers</a>
+                        @endcan
+                    @endif
+                </div>
             </div>
         </div>
     </div>
-</div>
-
 @endsection
 
 @push('js')
 <script>
-    // Fetch Worker status
-    const workerApiUrl = '{{ route("workers.apiData") }}?detail=simple';
-    fetch(workerApiUrl, {headers: {Accept: 'application/json'}})
-        .then(response => {
-            if (!response.ok) throw new Error();
-            return response.json();
-        })
-        .then(d => {
-            const card  = document.getElementById('workers-card');
-            const count = document.getElementById('workers-count');
-            const proc  = document.getElementById('processing-count');
+    async function readSummary(url) {
+        const response = await fetch(url, {redirect: 'error', headers: {Accept: 'application/json'}});
+        if (!response.ok) throw new Error();
+        return response.json();
+    }
 
-            const overallColor = { ok: 'bg-success', degraded: 'bg-warning', down: 'bg-danger' };
-            card.className = 'small-box ' + (overallColor[d.overall] || 'bg-secondary');
+    const workerCount = document.getElementById('workers-count');
+    const workerStatus = document.getElementById('processing-count');
+    const workerStates = {
+        ok: ['success', 'Healthy'],
+        degraded: ['warning', 'Degraded'],
+        down: ['danger', 'Down'],
+    };
 
-            const workers = d.workers;
-            const enabled = Object.values(workers).filter(w => w.enabled !== false);
-            const alive    = enabled.filter(w => w.alive).length;
-            count.textContent = `${alive}/${enabled.length} running`;
-            proc.textContent = d.overall || '—';
+    // Heartbeats include sleeping workers. Minter reports the overall status separately.
+    readSummary('{{ route("workers.apiData") }}?detail=simple')
+        .then(data => {
+            const workers = Object.values(data.workers);
+            if (!workers.length || !workerStates[data.overall]) throw new Error();
+            const enabled = workers.filter(worker => worker.enabled !== false);
+            const [color, label] = enabled.length ? workerStates[data.overall] : ['secondary', 'Disabled'];
+            workerCount.textContent = enabled.length
+                ? enabled.filter(worker => worker.alive).length + ' / ' + enabled.length
+                : 'None enabled';
+            workerStatus.textContent = label;
+            document.getElementById('workers-card').className = 'card card-outline card-' + color + ' h-100 mb-0';
         })
         .catch(() => {
-            document.getElementById('workers-card').className = 'small-box bg-secondary';
-            document.getElementById('workers-count').textContent = 'Unavailable';
-            document.getElementById('processing-count').textContent = 'Unavailable';
+            workerCount.textContent = 'Unavailable';
+            workerStatus.textContent = 'Unavailable';
         });
 
     const arkCount = document.getElementById('arks-count-display');
-    fetch(@json(route('arks.api.count')))
-        .then(response => {
-            if (!response.ok) throw new Error('ARK count unavailable');
-            return response.json();
-        })
+    readSummary(@json(route('arks.api.count')))
         .then(data => {
             const count = typeof data === 'number' ? data : data.count;
             arkCount.textContent = Number.isSafeInteger(count) && count >= 0

@@ -157,3 +157,33 @@ test('status labels stay text and a failed refresh removes the previous cycle', 
     assert.equal(status.errors.textContent, 'Unavailable');
     assert.equal(status.refresh.disabled, false);
 });
+
+test('Home counts enabled heartbeats separately from overall health and only loads lightweight data', async () => {
+    const urls = [];
+    const home = page('home/index', async url => {
+        urls.push(url);
+        return response(url.includes('?') ? {
+            overall: 'degraded',
+            workers: {
+                chain: {enabled: false, alive: false},
+                metadata: {enabled: true, alive: true, process_state: 'SLEEPING'},
+                replication: {enabled: true, alive: true, process_state: 'PAUSED'},
+            },
+        } : {count: 1024});
+    });
+    await tick();
+    assert.deepEqual(urls, ['/test?detail=simple', '/test']);
+    assert.equal(home['workers-count'].textContent, '2 / 2');
+    assert.equal(home['processing-count'].textContent, 'Degraded');
+    assert.match(home['workers-card'].className, /card-warning/);
+    assert.equal(home['arks-count-display'].textContent, '1,024');
+});
+
+test('Home never presents disabled or missing workers as healthy', async () => {
+    const disabled = page('home/index', async () => response({overall: 'ok', workers: {chain: {enabled: false}}}));
+    const missing = page('home/index', async () => response({overall: 'ok', workers: {}}));
+    await tick();
+    assert.equal(disabled['workers-count'].textContent, 'None enabled');
+    assert.equal(disabled['processing-count'].textContent, 'Disabled');
+    assert.equal(missing['processing-count'].textContent, 'Unavailable');
+});

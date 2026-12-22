@@ -65,6 +65,53 @@ class LivenessTest extends TestCase
         $this->assertSame('Block 0', $result[0]['message']);
         $this->assertStringContainsString('cached', $result[5]['message']);
         Http::assertSentCount(8);
+        $hosts = Http::recorded()->map(fn ($pair) => parse_url($pair[0]->url(), PHP_URL_HOST))->all();
+        $this->assertSame([
+            'rpc.test', 'liveness.test', 'admin_api.test', 'minter_api.test',
+            'resolver_api.test', 'store_api.test', 'ipfs_api.test', 'cluster_api.test',
+        ], $hosts);
+        $this->assertSame(array_column($result, 'url'), Http::recorded()->map(fn ($pair) => $pair[0]->url())->all());
+    }
+
+    public function blockResponses(): array
+    {
+        $valid = ['jsonrpc' => '2.0', 'id' => 1, 'result' => '0x400'];
+        return [
+            'genesis' => [['result' => '0x0'] + $valid, 200, '0', 'Block 0'],
+            'formatted height' => [$valid, 200, '1,024', 'Block 1,024'],
+            'exact large height' => [['result' => '0x20000000000001'] + $valid, 200,
+                '9,007,199,254,740,993', 'Block 9,007,199,254,740,993'],
+            'different id' => [['id' => 2] + $valid, 200],
+            'string id' => [['id' => '1'] + $valid, 200],
+            'absent envelope' => [['result' => '0x400'], 200],
+            'different version' => [['jsonrpc' => '1.0'] + $valid, 200],
+            'error with height' => [['error' => ['code' => -32603]] + $valid, 200],
+            'bad height' => [['result' => '0xNotHex'] + $valid, 200],
+            'integer overflow' => [['result' => '0xffffffffffffffff'] + $valid, 200],
+            'unexpected content' => ['<html>not JSON</html>', 200],
+            'partial response' => [$valid, 206],
+            'redirect' => [$valid, 302],
+            'unavailable' => [$valid, 503],
+        ];
+    }
+
+    /** @dataProvider blockResponses */
+    public function test_both_pages_agree_on_the_block_height(
+        $body, int $code, string $display = 'Unavailable', ?string $diagnostic = null
+    ): void {
+        config(['services.dark.rpc_url' => 'http://rpc.test/']);
+        Http::fake(['*' => Http::response($body, $code)]);
+        $this->get('/dashboard')->assertOk()->assertViewHas('blockNumber', $display);
+        $check = $this->postJson(self::CHECK)->assertOk()
+            ->assertJsonPath('0.status', $diagnostic === null ? 'error' : 'online');
+        if ($diagnostic !== null) {
+            $check->assertJsonPath('0.message', $diagnostic);
+        }
+        Http::assertSentCount(2);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertSame('http://rpc.test', $request->url());
+            $this->assertSame(['jsonrpc' => '2.0', 'method' => 'eth_blockNumber', 'params' => [], 'id' => 1], $request->data());
+        }
     }
 
     public function diagnostics(): array

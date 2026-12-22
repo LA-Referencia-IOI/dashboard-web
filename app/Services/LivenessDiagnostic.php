@@ -6,6 +6,24 @@ use Illuminate\Http\Client\Response;
 
 final class LivenessDiagnostic
 {
+    public const BLOCK_REQUEST = ['jsonrpc' => '2.0', 'method' => 'eth_blockNumber', 'params' => [], 'id' => 1];
+
+    // Both pages must reject a valid-looking height from an unrelated or failed request.
+    public static function blockNumber(array $body): ?string
+    {
+        $block = $body['result'] ?? null;
+        if (array_key_exists('error', $body)
+            || ($body['jsonrpc'] ?? null) !== self::BLOCK_REQUEST['jsonrpc']
+            || ($body['id'] ?? null) !== self::BLOCK_REQUEST['id']
+            || !is_string($block) || !preg_match('/\A0x[0-9a-f]{1,16}\z/i', $block)) {
+            return null;
+        }
+
+        $height = hexdec(substr($block, 2));
+        // Group decimal digits as text. Converting a large height to float can round it.
+        return is_int($height) ? preg_replace('/\B(?=(\d{3})+$)/', ',', (string) $height) : null;
+    }
+
     // Only controlled messages and validated numbers may reach the Dashboard.
     // Error bodies can include addresses, SQL statements and exception details.
     public static function evaluate(string $probe, Response $response): array
@@ -38,12 +56,8 @@ final class LivenessDiagnostic
                     $code = $body['error']['code'] ?? null;
                     return ['error', is_int($code) ? "JSON-RPC error $code" : 'JSON-RPC error'];
                 }
-                $block = $body['result'] ?? null;
-                if (($body['jsonrpc'] ?? null) !== '2.0' || ($body['id'] ?? null) !== 1
-                    || !is_string($block) || !preg_match('/\A0x[0-9a-f]{1,16}\z/i', $block)) {
-                    return ['error', 'Invalid block number response'];
-                }
-                return ['online', 'Block ' . hexdec(substr($block, 2))];
+                $height = self::blockNumber($body);
+                return $height === null ? ['error', 'Invalid block number response'] : ['online', "Block $height"];
 
             case 'LIVENESS':
                 if ($status === 'DOWN') {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Services\WorkerStatusCache;
 use App\Services\WorkerSummary;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
@@ -75,7 +76,7 @@ class WorkerController extends Controller
 
     private function fullStatus(string $url, bool $refresh): JsonResponse
     {
-        $key = 'dashboard:worker-status:full:' . sha1($url);
+        $key = WorkerStatusCache::key($url);
         $previous = Cache::get($key);
         if (!$refresh && $previous !== null) {
             return response()->json($previous['body']);

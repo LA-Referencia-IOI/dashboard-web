@@ -19,7 +19,7 @@ class LivenessController extends Controller
             'BLOCK_NUMBER' => [
                 'name' => 'Block Number',
                 'url' => config('services.dark.rpc_url'),
-                'body' => ['jsonrpc' => '2.0', 'method' => 'eth_blockNumber', 'params' => [], 'id' => 1],
+                'body' => LivenessDiagnostic::BLOCK_REQUEST,
             ],
             'LIVENESS' => ['name' => 'Besu liveness', 'url' => config('services.dark.liveness_url')],
             'ADMIN_API_BASE_URL' => [

@@ -98,7 +98,7 @@ class DashboardAccessTest extends TestCase
             'X-Forwarded-Prefix' => '/admin',
         ]);
         $user = $this->administrator();
-        Http::fake(['*' => Http::response(['result' => '0x400'])]);
+        Http::fake(['*' => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => '0x400'])]);
 
         $this->get('http://internal.test/login')->assertOk()
             ->assertSee('lang="en"', false)
