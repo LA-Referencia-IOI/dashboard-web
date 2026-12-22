@@ -4,7 +4,7 @@ New platform developer: follow [developer onboarding](https://github.com/LA-Refe
 for the complete local stack, signed requests and component iteration.
 
 Laravel 8 + AdminLTE administration application of the dARK platform. It manages
-authorities, institutions, NAANs and authority wallets. It tracks the
+authorities, NAANs and authority wallets. It tracks the
 metadata and replication workers and shows published ARKs on the home page. **dARK Liveness** reports service
 status and latency.
 
@@ -23,7 +23,7 @@ committed source snapshot; edits to the original checkout need an explicit updat
   `fruitcake/laravel-cors`, `guzzlehttp/guzzle`, `laravel/sanctum`,
   `laravel/tinker`
 - MySQL 8.0 (`dashboard-mysql` service, database `dark`)
-- node & npm; `leaflet` for maps
+- Node.js and npm for frontend assets
 
 ---
 
@@ -89,8 +89,7 @@ on-chain record. It can differ from the document at creation.
 
 All authenticated profiles have read access. The count and recent list come
 from Admin API. Resolver supplies the original document on demand. An empty
-recent list only describes the events returned by the latest query. Historical
-institution forms remain in MySQL and are excluded from these results.
+recent list only describes the events returned by the latest query.
 
 ### Liveness and status hub
 
@@ -164,10 +163,10 @@ picture files and database records untouched. See [personal settings](docs/dashb
 for the scope of direct file access.
 
 Laravel enforces permissions on each Dashboard route. Operators can manage
-local institutions and NAANs, inspect failures and export records. Only
+local NAANs and inspect worker failures. Only
 administrators can create authorities, authorize NAANs on chain, manage users,
 change keys, or transfer funds or PIDs. The roles
-apply across the deployment. They do not limit visibility to one institution.
+apply across the deployment.
 
 The Admin API's optional mTLS gate defaults to disabled. The Dashboard's
 `AdminAuthorityApi` makes ordinary HTTP requests to its configured base URL and
@@ -221,16 +220,19 @@ calls. Client private keys remain on the client and are never requested here.
 
 ### Authority navigation
 
-The authority list provides names, contacts, status, NAAN counts and balances,
-with one Open action. Each authority has a single page with Information,
-NAAN permissions, Minter access and Balance sections. Details appear at the top;
-NAANs and Minter access occupy the main column, with Balance in the side column.
-On small screens these sections stack. Add NAANs opens a separate selection page with the original registry table
-and multi-selection. Assignment returns to the authority. Only registered NAANs can be selected and authorized. The selection page
-uses an ordinary form without SweetAlert; the backend rejects unregistered
-NAAN IDs or numbers.
-Edit details belongs to Information; authorization belongs to Permissions;
-public key management belongs to Minter access; Add funds belongs to Balance.
+The Registry menu contains **Authorities** and **NAANs**. An authority
+identifies the party that signs requests. A NAAN identifies a namespace.
+Administrators authorize a specific authority to use a NAAN on chain.
+
+The authority list shows contacts, status, NAAN counts and current balances.
+Select **View** for details. Each active authority uses one Admin API request
+for both its permissions and its balance. Opening either page leaves local
+wallet records unchanged. If a value cannot be verified it appears as
+**Unavailable**. An empty list of confirmed permissions appears as **None**.
+
+Administrators can edit contact details, manage Minter access, add funds and
+select registered NAANs under **Add NAANs**.
+
 ### Funding an authority
 
 Apply Dashboard migration `2026_12_22_000002_create_wallet_funding_requests_table`
@@ -268,8 +270,6 @@ after an error. Direct Admin API clients are outside this protection.
 Both wallet views show **Unavailable** when a live balance cannot be
 verified. A confirmed zero reads
 **0.0000 dark**.
-The local delete action is no longer offered in the list. The existing backend
-route remains; blockchain retirement requires a separate lifecycle change.
 
 Authority detail and selection pages use a shared local style partial inspired
 by Tabler's settings layout (https://preview.tabler.io/settings.html): explicit

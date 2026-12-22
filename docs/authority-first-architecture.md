@@ -1,5 +1,9 @@
 # Authority-First Architecture — dARK Dashboard
 
+The local registry links authorities and NAANs through a unique pair of IDs
+in `authority_naan`. Admin API supplies current permissions and balances.
+Neither the stored balance nor a local link proves the current on-chain state.
+
 ```mermaid
 classDiagram
     direction LR
@@ -8,6 +12,10 @@ classDiagram
         <<Entity>>
         +UUID id
         +String name
+        +String responsible
+        +String email
+        +String phone
+        +String client_public_key
         +String wallet_address
         +Decimal balance
         +String status
@@ -34,29 +42,6 @@ classDiagram
         <<Pivot>>
         +UUID authority_id
         +BigInt naan_id
-        +String role
-        +String status
-        +DateTime created_at
-        +DateTime updated_at
-    }
-
-    class Institution {
-        <<Entity>>
-        +BigInt id
-        +UUID authority_id
-        +String name
-        +String responsible
-        +String email
-        +String phone
-        +String address
-        +String latitude
-        +String longitude
-        +String country
-        +String city
-        +String state
-        +String type
-        +String status
-        +Text description
         +DateTime created_at
         +DateTime updated_at
     }
@@ -64,5 +49,4 @@ classDiagram
     Authority "1" --> "*" AuthorityNaan : has many
     Naan "1" --> "*" AuthorityNaan : has many
     Authority "*" --> "*" Naan : through AuthorityNaan
-    Authority "1" --> "*" Institution : has many
 ```

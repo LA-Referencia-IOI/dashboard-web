@@ -67,6 +67,11 @@ class AdminAuthorityApi
         return Http::acceptJson()->withoutRedirecting()->timeout(5)->get($this->url('authority/' . rawurlencode($uuid)));
     }
 
+    private static function validWalletAddress($address): bool
+    {
+        return is_string($address) && preg_match('/\A0x[a-f0-9]{40}\z/i', $address);
+    }
+
     private function authorityRecord(string $uuid, ?Response $response): ?array
     {
         if (!$response || !$response->ok() || $response->json('uuid') !== $uuid
@@ -74,7 +79,7 @@ class AdminAuthorityApi
             return null;
         }
         $wallet = $response->json('wallet_address');
-        if (!is_string($wallet) || !preg_match('/\A0x[a-f0-9]{40}\z/i', $wallet)) {
+        if (!self::validWalletAddress($wallet)) {
             return null;
         }
 
@@ -107,26 +112,6 @@ class AdminAuthorityApi
         );
     }
 
-    public function walletBalance(string $uuid): ?array
-    {
-        try {
-            $response = Http::acceptJson()->withoutRedirecting()->timeout(5)->get(
-                $this->url('authority/' . rawurlencode($uuid) . '/balance')
-            );
-        } catch (RuntimeException | ConnectionException $error) {
-            return null;
-        }
-
-        $address = $response->json('wallet_address');
-        $balance = $response->json('balance_eth');
-        if (!$response->ok() || $response->json('status') === 'error' || $response->json('uuid') !== $uuid
-            || !is_string($address)
-            || trim($address) === '' || !self::validBalance($balance)) {
-            return null;
-        }
-        return ['wallet_address' => $address, 'balance' => (float) $balance];
-    }
-
     public function masterBalance(): ?float
     {
         try {
@@ -148,24 +133,48 @@ class AdminAuthorityApi
         return is_numeric($value) && is_finite((float) $value) && (float) $value >= 0;
     }
 
-    /** An unavailable registry must never be treated as an empty list. */
-    public function authorizedNaans(string $uuid): ?array
+    /** Admin returns the wallet and permissions together. Never mix snapshots from two reads. */
+    public function overview(string $uuid): array
     {
+        $unavailable = ['naans' => null, 'wallet_address' => null, 'balance' => null];
         try {
             $response = $this->authority($uuid);
         } catch (RuntimeException | ConnectionException $error) {
-            return null;
+            return $unavailable;
         }
         $record = $response->object();
-        if (!$response->ok() || ($record->uuid ?? null) !== $uuid || !is_array($record->naans ?? null)) {
+        if (!$response->ok() || ($record->uuid ?? null) !== $uuid || ($record->status ?? null) === 'error') {
+            return $unavailable;
+        }
+
+        // A missing balance must not conceal valid NAANs or vice versa.
+        $address = $record->wallet_address ?? null;
+        $validWallet = self::validWalletAddress($address);
+        return [
+            'naans' => self::naanList($record->naans ?? null),
+            'wallet_address' => $validWallet ? $address : null,
+            'balance' => $validWallet && self::validBalance($record->balance_eth ?? null)
+                ? (float) $record->balance_eth : null,
+        ];
+    }
+
+    public function authorizedNaans(string $uuid): ?array
+    {
+        return $this->overview($uuid)['naans'];
+    }
+
+    /** An unavailable registry must never be treated as an empty list. */
+    private static function naanList($numbers): ?array
+    {
+        if (!is_array($numbers)) {
             return null;
         }
-        foreach ($record->naans as $number) {
+        foreach ($numbers as $number) {
             if (!is_string($number) || $number === '') {
                 return null;
             }
         }
-        return $record->naans;
+        return $numbers;
     }
 
     public function authorizeNaan(string $uuid, string $number)

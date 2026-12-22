@@ -26,7 +26,7 @@ records. Profiles apply to the entire Dashboard deployment.
 ## Sidebar navigation
 
 The sidebar is defined in `config/adminlte.php`. Home links to the overview.
-Registry groups Authorities, NAANs and Institutions. Operations links directly
+Registry groups Authorities and NAANs. Operations links directly
 to Workers, Published ARKs and dARK Liveness for every profile. Administrators
 also see Administration with Master Wallet and Users. My profile is available
 to everyone. Each user can still collapse the sidebar independently.
@@ -41,22 +41,21 @@ Menu visibility follows the gates enforced independently on the routes.
 | Capability | Administrator (0) | Operator (3) | Viewer (2) |
 | --- | --- | --- | --- |
 | Home, workers, aggregate failures, service health and Block Explorer | Yes | Yes | Yes |
-| View authorities, balances, institutions, NAANs, recent ARKs and metadata | Yes | Yes | Yes |
+| View authorities, balances, NAANs, recent ARKs and metadata | Yes | Yes | Yes |
 | Edit own name, email, password and menu preferences | Yes | Yes | Yes |
 | Detailed worker failures, Grafana and Prometheus links, service URLs | Yes | Yes | No |
-| Create and edit institutions under existing authorities and maintain local NAANs | Yes | Yes | No |
+| Create and edit local NAANs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
-| Manage users and roles, delete institutions and unlinked local NAANs | Yes | No | No |
+| Manage users and roles, delete unlinked local NAANs | Yes | No | No |
 | Manage PID ownership and resume own batches | Yes | No | No |
 | Authority funding and Master Wallet | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
-gates control menus and actions. Operator access covers every institution.
+gates control menus and actions. Roles apply to the whole deployment.
 Creating a local NAAN never authorizes it on chain. All profiles use
 the same read-only probes. Exercises that create or modify records belong
 in an isolated lab outside the Dashboard.
-Authority balance queries return live results to all profiles. Only an
-administrator's query can persist wallet details or balance history.
+All profiles read the current balance without saving samples.
 
 The administrator form uses POST to create a user and PUT to edit one.
 Creation requires a confirmed password and defaults to Viewer. Leaving the
@@ -243,7 +242,7 @@ partial status and failure lists remain uncached.
 The eleven legacy Accounts routes have been removed, including manager
 selection, wallet creation, profile cards, balance lookups and direct transfers.
 Old URLs return 404 for every role. Dashboard sign-in and user management
-remain under Users. Authority funding, balance history and PID transfers
+remain under Users. Authority funding and PID transfers
 continue through the authority and Master Wallet screens.
 
 The Dashboard no longer loads the legacy account relation. Historical
@@ -279,8 +278,10 @@ chain connectivity. This read never writes balance samples. Transfers are
 ordered by date and ID, newest first. Pagination preserves the gateway
 prefix. Administrators can read the local ledger during an Admin API outage.
 The authority balance must belong to the requested UUID.
-An unavailable balance does not hide a successful NAAN lookup. Only a
-confirmed balance can update the stored value and history.
+If the UUID differs, the request fails or Admin reports an error, both
+permissions and balance are unavailable. Within a valid response the two
+fields are checked independently. Zero balance and an empty NAAN array are
+valid results. An unavailable balance never falls back to a stored amount.
 
 ## Retired local ARK forms and exports
 
@@ -359,11 +360,15 @@ exposes worker diagnostics to administrators and operators. Tests verify
 that requests for log and backup endpoints return 404 for every profile
 without sending external requests.
 
-## Institution access
+## Registry scope
 
-The Dashboard uses session authentication and global roles. Institution
-forms submit the authority ID only on creation. Editing contact information
-preserves the assigned authority and leaves stored node fields untouched.
+An authority and its authorized NAANs define the operating relationship.
+The Dashboard no longer maintains a second directory of institutions or
+collects coordinates. All six institution routes and the authority balance
+history endpoint return 404. The existing MySQL tables, migrations and
+profile assignments are unchanged. Published ARKs keeps its public path
+`/dashboard/arks` and uses the route name `arks.index`.
+
 The deployer controls network membership. Minter validates authority
 signatures independently of the Dashboard session.
 
@@ -398,13 +403,23 @@ form fields were present. The browser intercepted submission locally.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 52 route gates and
-14 page responses for each current profile and legacy ID 1, including HTTP
+CSRF and a stripped gateway prefix. The role tests check all 45 route gates and
+13 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the
 former runner, execution, log and URL editing routes for every profile.
 Only administrators and operators see service URLs in HTML and JSON. Simulated
 upstreams verify the method, destination and POST bodies of the eight probes.
+
+### Registry simplification
+
+Local tests passed on PHP 8.3 and SQLite (191 tests, 2,741 assertions), with
+15 Node tests and the two-process cache check. Tests use simulated Admin API
+responses. They check one request per overview, invalid or partial responses,
+zero balances, empty permissions, and a gateway prefix. SQL tracing on the
+administrator list, detail and overview found no writes or queries against
+`institutions` or `authority_balance_histories`. All profiles retain access to
+Published ARKs. Seeded rows in the retired tables survive the route checks.
 
 ### Last administrator under concurrent requests
 

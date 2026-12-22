@@ -38,7 +38,7 @@
             <div class="icon">
                 <i class="fas fa-fw fa-link"></i>
             </div>
-            <a href="{{route('institutions.index-ark')}}" class="small-box-footer">See ARKs <i class="fas fa-arrow-circle-right"></i></a>
+            <a href="{{route('arks.index')}}" class="small-box-footer">See ARKs <i class="fas fa-arrow-circle-right"></i></a>
             </div>
         </div>
         <div class="col-2">

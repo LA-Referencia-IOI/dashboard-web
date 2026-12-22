@@ -250,23 +250,48 @@ class WalletOperationsTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_authority_balance_failure_does_not_hide_naans_or_invent_samples(): void
+    public function test_unreachable_admin_does_not_display_a_stored_balance_or_assume_no_permissions(): void
     {
-        $record = ['uuid' => $this->authority->id, 'naans' => ['01234']];
-        $wallet = ['uuid' => $this->authority->id, 'wallet_address' => 'example-wallet', 'balance_eth' => 0];
-        Http::fakeSequence()->push($record)->push([], 503)
-            ->push($record)->push(['uuid' => 'another'] + $wallet)
-            ->push($record)->push(['balance_eth' => null] + $wallet)
-            ->push([], 503)->push($wallet);
-        for ($i = 0; $i < 3; $i++) {
-            $this->getJson($this->url . '/api-data')->assertOk()
-                ->assertJson(['naans' => ['01234'], 'balance' => 'Unavailable']);
-        }
+        Http::fake(function () {
+            throw new ConnectionException('timeout');
+        });
+        $this->getJson($this->url . '/api-data')->assertOk()->assertExactJson([
+            'naans' => null, 'naans_count' => 'Unavailable', 'balance' => 'Unavailable',
+            'wallet_address' => $this->authority->wallet_address,
+        ]);
         $this->assertEquals(12, $this->authority->fresh()->balance);
-        $this->getJson($this->url . '/balance-history')->assertExactJson(['labels' => [], 'data' => []]);
-        $this->getJson($this->url . '/api-data')->assertOk()
-            ->assertJson(['balance' => '0.0000 dark', 'naans' => null]);
-        $this->assertEquals(0, $this->authority->fresh()->balance);
-        $this->assertSame(1, $this->authority->balanceHistories()->count());
+    }
+
+    public function test_one_authority_read_validates_permissions_and_balance_independently(): void
+    {
+        $record = [
+            'uuid' => $this->authority->id, 'naans' => ['01234'],
+            'wallet_address' => '0x' . str_repeat('b', 40), 'balance_eth' => 0,
+        ];
+        Http::fakeSequence()
+            ->push(['balance_eth' => null] + $record)
+            ->push(['wallet_address' => 'invalid'] + $record)
+            ->push(['naans' => ['key' => '01234']] + $record)
+            ->push(['naans' => []] + $record)
+            ->push(['uuid' => 'another'] + $record)
+            ->push(['status' => 'error'] + $record)
+            ->push($record, 503);
+
+        $url = $this->url . '/api-data';
+        for ($i = 0; $i < 2; $i++) {
+            $this->getJson($url)->assertOk()->assertJson(['naans' => ['01234'], 'balance' => 'Unavailable']);
+        }
+        $this->getJson($url)->assertOk()
+            ->assertJson(['balance' => '0.0000 dark', 'naans' => null, 'naans_count' => 'Unavailable']);
+        $this->getJson($url)->assertOk()->assertJson(['naans' => [], 'naans_count' => 0]);
+        for ($i = 0; $i < 3; $i++) {
+            $this->getJson($url)->assertOk()->assertExactJson([
+                'naans' => null, 'naans_count' => 'Unavailable', 'balance' => 'Unavailable',
+                'wallet_address' => $this->authority->wallet_address,
+            ]);
+        }
+        Http::assertSentCount(7);
+        $this->assertEquals(12, $this->authority->fresh()->balance);
+        $this->assertDatabaseCount('authority_balance_histories', 0);
     }
 }

@@ -20,7 +20,7 @@
     <div class="authority-panel">
         <div class="authority-panel-heading">
             <span class="authority-section-icon" aria-hidden="true"><i class="fas fa-building"></i></span>
-            <div><h2>Registered authorities <span class="badge badge-light ml-2">{{ $total }}</span></h2><p>View authority details, permissions and balances.</p></div>
+            <div><h2>Registered authorities <span class="badge badge-light ml-2">{{ $authorities->total() }}</span></h2><p>View authority details, permissions and balances.</p></div>
         </div>
         @can('administer-dashboard')
             <div class="authority-panel-body">
@@ -41,17 +41,17 @@
                     </thead>
                     <tbody>
                         @forelse($authorities as $authority)
-                            <tr>
+                            <tr @if($authority->isRegistered()) data-overview="{{ route('authorities.apiData', $authority->id) }}" @endif>
                                 <td><a href="{{ route('authorities.show', $authority->id) }}"><strong>{{ $authority->name }}</strong></a></td>
                                 <td>{{ $authority->responsible }}</td>
-                                <td class="auth-naans" data-uuid="{{ $authority->id }}">
+                                <td class="auth-naans">
                                     @if($authority->isRegistered())
                                         <i class="fas fa-spinner fa-spin text-muted"></i>
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif
                                 </td>
-                                <td class="auth-balance" data-uuid="{{ $authority->id }}">
+                                <td class="auth-balance">
                                     @if($authority->isRegistered())
                                         <i class="fas fa-spinner fa-spin text-muted"></i>
                                     @else
@@ -85,35 +85,16 @@
 
 @section('js')
 <script>
-    const authorityApiDataUrl = @json(route('authorities.apiData', ['authority' => '__AUTHORITY__']));
-    const authorityUrl = function(template, uuid) { return template.replace('__AUTHORITY__', uuid); };
-
-    $(document).ready(function() {
-        $('.auth-naans').each(function() {
-            let tdNaans = $(this);
-            let uuid = tdNaans.data('uuid');
-            let tdBalance = $('.auth-balance[data-uuid="' + uuid + '"]');
-
-            // Only fetch if it shows a spinner (meaning it's registered)
-            if (tdNaans.find('.fa-spinner').length > 0) {
-                fetchApiData(uuid, tdNaans, tdBalance);
-            }
-        });
-
-        function fetchApiData(uuid, tdNaans, tdBalance) {
-            $.ajax({
-                url: authorityUrl(authorityApiDataUrl, uuid),
-                type: 'GET',
-                success: function(response) {
-                    tdNaans.empty().append($('<span class="badge badge-dark">').text(response.naans_count));
-                    tdBalance.empty().append($('<strong>').text(response.balance));
-                },
-                error: function() {
-                    tdNaans.html('<span class="text-danger">Error</span>');
-                    tdBalance.html('<span class="text-danger">Error</span>');
-                }
+    $('tr[data-overview]').each(function() {
+        const row = $(this);
+        $.getJSON(row.data('overview'))
+            .done(function(response) {
+                row.find('.auth-naans').empty().append($('<span class="badge badge-dark">').text(response.naans_count));
+                row.find('.auth-balance').empty().append($('<strong>').text(response.balance));
+            })
+            .fail(function() {
+                row.find('.auth-naans, .auth-balance').text('Unavailable');
             });
-        }
     });
 </script>
 @stop

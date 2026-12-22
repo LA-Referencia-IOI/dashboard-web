@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Authority;
-use App\Models\Institution;
 use App\Models\Naan;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
@@ -29,8 +28,9 @@ class DashboardRolesTest extends TestCase
         ]);
         $this->artisan('migrate')->assertExitCode(0);
         Http::fake([
-            'http://admin.test/*/balance' => fn ($request) => Http::response([
-                'uuid' => basename(dirname($request->url())), 'balance_eth' => '8.25', 'wallet_address' => 'example-wallet',
+            'http://admin.test/api/v1/admin/authority/*' => fn ($request) => Http::response([
+                'uuid' => basename($request->url()), 'balance_eth' => '8.25',
+                'wallet_address' => '0x' . str_repeat('a', 40), 'naans' => ['01234'],
             ]),
             '*' => Http::response([]),
         ]);
@@ -63,14 +63,13 @@ class DashboardRolesTest extends TestCase
         $user = $this->account($profile);
         $read = [
             'home.index', 'authorities.index', 'authorities.show', 'authorities.apiData',
-            'authorities.balanceHistoryData', 'institutions.index', 'naans.index',
-            'institutions.index-ark', 'arks.api.recent', 'arks.api.count', 'arks.api.metadata',
+            'naans.index',
+            'arks.index', 'arks.api.recent', 'arks.api.count', 'arks.api.metadata',
             'settings.index', 'settings.update', 'settings.changeMenu',
             'workers.index', 'workers.apiData',
             'tests.api_health', 'tests.check_apis',
         ];
         $operations = [
-            'institutions.create', 'institutions.store', 'institutions.edit', 'institutions.update',
             'naans.create', 'naans.store', 'naans.edit', 'naans.update',
             'workers.errors', 'workers.errors.apiData',
         ];
@@ -90,7 +89,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(52, $count);
+        $this->assertSame(45, $count);
     }
 
     /** @dataProvider profiles */
@@ -98,7 +97,7 @@ class DashboardRolesTest extends TestCase
     {
         $this->actingAs($this->account($profile));
         $this->get('/dashboard')->assertOk()->assertSee('href="https://explorer.example.org/"', false);
-        $pages = ['settings', 'naans', 'authorities', 'institutions', 'arks',
+        $pages = ['settings', 'naans', 'authorities', 'arks',
             'workers', 'tests/api-health'];
         foreach ($pages as $path) {
             $this->get('/dashboard/' . $path)->assertOk();
@@ -111,7 +110,7 @@ class DashboardRolesTest extends TestCase
         }
 
         $menu = $this->get('/dashboard/authorities');
-        $menu->assertSeeTextInOrder(['Home', 'REGISTRY', 'Authorities', 'NAANs', 'Institutions',
+        $menu->assertSeeTextInOrder(['Home', 'REGISTRY', 'Authorities', 'NAANs',
             'OPERATIONS', 'Workers', 'Published ARKs', 'dARK Liveness', 'PROFILE', 'My profile']);
         if ($admin) {
             $menu->assertSeeText('ADMINISTRATION');
@@ -140,7 +139,6 @@ class DashboardRolesTest extends TestCase
             ['', '', 'Home'],
             ['/authority/create', '/authorities', 'Authorities'],
             ['/naan/create', '/naans', 'NAANs'],
-            ['/institutions', '/institutions', 'Institutions'],
             ['/workers/errors', '/workers', 'Workers'],
             ['/arks', '/arks', 'Published ARKs'],
             ['/tests/api-health', '/tests/api-health', 'dARK Liveness'],
@@ -270,18 +268,17 @@ class DashboardRolesTest extends TestCase
         $this->actingAs($this->account($profile));
         $contact = ['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org'];
         $authority = Authority::create($contact);
-        $institution = Institution::create($contact + ['authority_id' => $authority->id]);
-        $row = ['institution_id' => $institution->id, 'what' => 'archived-form', 'contact' => 'old@example.org'];
+        $institutionId = DB::table('institutions')->insertGetId($contact + ['authority_id' => $authority->id]);
+        $row = ['institution_id' => $institutionId, 'what' => 'archived-form', 'contact' => 'old@example.org'];
         $id = DB::table('arks')->insertGetId($row);
 
-        foreach (['create-ark', "create-ark/$institution->id", "edit/$id", 'txt', "$id/json", 'json/all'] as $path) {
+        foreach (['create-ark', "create-ark/$institutionId", "edit/$id", 'txt', "$id/json", 'json/all'] as $path) {
             $this->getJson('/dashboard/ark/' . $path)->assertNotFound();
         }
         $this->postJson('/dashboard/ark/create-ark', $row)->assertNotFound();
         $this->putJson("/dashboard/ark/update/$id", ['what' => 'replaced'])->assertNotFound();
         $this->deleteJson("/dashboard/ark/destroy/$id")->assertNotFound();
 
-        $this->get('/dashboard/institutions')->assertOk()->assertDontSee('ark/create-ark');
         $this->get('/dashboard/arks')->assertOk()->assertViewIs('dashboard.arks.index')
             ->assertSeeText('Recent ARK publications')->assertSeeText('Current metadata')
             ->assertSee('loadRecentArks()')->assertDontSeeText('EXPORT JSON')
@@ -327,15 +324,21 @@ class DashboardRolesTest extends TestCase
         config(['services.dark.admin_api_url' => 'http://admin.test']);
         $authority = Authority::create(['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org']);
         $url = '/dashboard/authority/' . $authority->id . '/api-data';
-        foreach ([2, 3] as $profile) {
+        $history = ['authority_id' => $authority->id, 'balance' => 14];
+        DB::table('authority_balance_histories')->insert($history);
+        foreach ([0, 1, 2, 3] as $profile) {
             $this->actingAs($this->account($profile))->getJson($url)->assertOk()
-                ->assertJson(['balance' => '8.2500 dark', 'wallet_address' => 'example-wallet']);
+                ->assertExactJson([
+                    'balance' => '8.2500 dark', 'wallet_address' => '0x' . str_repeat('a', 40),
+                    'naans_count' => 1, 'naans' => ['01234'],
+                ]);
             $this->assertNull($authority->fresh()->wallet_address);
-            $this->assertSame(0, $authority->balanceHistories()->count());
+            $this->assertDatabaseCount('authority_balance_histories', 1);
+            $this->assertDatabaseHas('authority_balance_histories', $history);
         }
-        $this->actingAs($this->account(0))->getJson($url)->assertOk();
-        $this->assertSame('example-wallet', $authority->fresh()->wallet_address);
-        $this->assertSame(1, $authority->balanceHistories()->count());
+        Http::assertSentCount(4);
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && $request->url() === 'http://admin.test/api/v1/admin/authority/' . $authority->id);
     }
 
     /** @dataProvider profiles */
@@ -408,6 +411,30 @@ class DashboardRolesTest extends TestCase
         }
     }
 
+    public function test_authority_pages_read_only_active_overviews_without_querying_retired_tables(): void
+    {
+        URL::forceRootUrl('http://gateway.test/admin');
+        config(['services.dark.admin_api_url' => 'http://admin.test']);
+        $this->actingAs($this->account(0));
+        $contact = ['responsible' => 'Contact', 'email' => 'a@example.org'];
+        $active = Authority::create(['name' => 'Active', 'status' => 'active'] + $contact);
+        $pending = Authority::create(['name' => 'Pending'] + $contact);
+        $url = route('authorities.apiData', $active);
+        DB::enableQueryLog();
+        $this->get('http://internal.test/dashboard/authorities')->assertOk()
+            ->assertSee('data-overview="' . $url . '"', false)
+            ->assertDontSee(route('authorities.apiData', $pending));
+        $this->get('http://internal.test/dashboard/authority/' . $active->id)->assertOk()
+            ->assertSee(json_encode($url), false)->assertDontSee('Chart.bundle');
+        $this->getJson('http://internal.test/dashboard/authority/' . $active->id . '/api-data')
+            ->assertOk()->assertJson(['naans_count' => 1]);
+        $queries = implode("\n", array_column(DB::getQueryLog(), 'query'));
+        DB::disableQueryLog();
+        $this->assertStringNotContainsString('institutions', $queries);
+        $this->assertStringNotContainsString('authority_balance_histories', $queries);
+        $this->assertDoesNotMatchRegularExpression('/^(insert|update|delete)\b/im', $queries);
+    }
+
     public function test_institution_access_check_is_not_registered(): void
     {
         // A 404 alone could also be a rejection by a credential handler.
@@ -418,34 +445,33 @@ class DashboardRolesTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_operator_can_manage_institutions_under_existing_authorities_only(): void
+    /** @dataProvider profiles */
+    public function test_registry_only_exposes_authorities_and_naans_and_keeps_stored_rows(int $profile): void
     {
-        $authority = Authority::create(['name' => 'Example', 'responsible' => 'Contact', 'email' => 'a@example.org']);
-        $this->actingAs($this->account(3));
-        $this->get('/dashboard/authority/' . $authority->id)->assertOk()->assertSeeText('New institution');
-        $this->get('/dashboard/institution/create?authority_id=' . $authority->id)->assertOk()
-            ->assertSee('name="authority_id"', false)
-            ->assertDontSee('numberNodes')->assertDontSee('typeNodes');
-        $data = ['name' => 'Library', 'type' => '2', 'latitude' => '0', 'longitude' => '0',
-            'responsible' => 'Contact', 'email' => 'library@example.org'];
-        $this->postJson('/dashboard/institution/create', $data)->assertStatus(422);
-        $this->post('/dashboard/institution/create', $data + ['authority_id' => $authority->id])->assertRedirect();
-        $institution = Institution::firstOrFail();
-        $this->get('/dashboard/institutions')->assertOk()->assertSeeText('Library');
-        $nodes = ['numberNodes' => '3', 'typeNodes' => '1', 'detailsNodes' => 'sample'];
-        DB::table('institutions')->where('id', $institution->id)->update($nodes);
-        $this->get('/dashboard/institution/edit/' . $institution->id)->assertOk()
-            ->assertDontSee('name="authority_id"', false)
-            ->assertDontSee('numberNodes')->assertDontSee('typeNodes')->assertDontSee('detailsNodes');
-
-        $data['name'] = 'Library updated';
-        $this->put('/dashboard/institution/' . $institution->id, $data + [
-            'authority_id' => 'invalid', 'numberNodes' => '9', 'typeNodes' => '2', 'detailsNodes' => 'changed',
-        ])->assertRedirect();
-        $this->assertDatabaseHas('institutions', $nodes + ['name' => 'Library updated', 'authority_id' => $authority->id]);
-        $this->deleteJson('/dashboard/institution/destroy/' . $institution->id)->assertForbidden();
-        $this->assertDatabaseCount('authorities', 1);
-        Http::assertNothingSent();
+        $this->actingAs($this->account($profile));
+        $authority = Authority::create([
+            'name' => 'Registry', 'responsible' => 'Contact', 'email' => 'a@example.org', 'status' => 'active',
+        ]);
+        $row = [
+            'authority_id' => $authority->id, 'name' => 'Archived library', 'email' => 'old@example.org',
+            'responsible' => 'Librarian', 'latitude' => '0', 'longitude' => '-40', 'status' => '3',
+        ];
+        $id = DB::table('institutions')->insertGetId($row);
+        $this->get('/dashboard/institutions')->assertNotFound();
+        $this->get('/dashboard/institution/create')->assertNotFound();
+        $this->postJson('/dashboard/institution/create', $row)->assertNotFound();
+        $this->get("/dashboard/institution/edit/$id")->assertNotFound();
+        $this->putJson("/dashboard/institution/$id", ['name' => 'Replacement'])->assertNotFound();
+        $this->deleteJson("/dashboard/institution/destroy/$id")->assertNotFound();
+        $this->getJson("/dashboard/authority/$authority->id/balance-history")->assertNotFound();
+        $this->get('/dashboard/authorities')->assertOk()->assertDontSeeText('Institutions')
+            ->assertSee('data-overview="' . route('authorities.apiData', $authority) . '"', false);
+        $this->get('/dashboard/authority/' . $authority->id)->assertOk()
+            ->assertSeeText('NAAN permissions')->assertSeeText('Current balance')
+            ->assertDontSee('institution/create')->assertDontSee('balanceChart')->assertDontSee('balance-history')
+            ->assertDontSeeText('Archived library')->assertDontSee('leaflet');
+        $this->assertDatabaseCount('institutions', 1);
+        $this->assertDatabaseHas('institutions', ['id' => $id] + $row);
     }
 
     public function test_delete_dialog_uses_route_bound_targets_and_only_submits_csrf_and_method(): void

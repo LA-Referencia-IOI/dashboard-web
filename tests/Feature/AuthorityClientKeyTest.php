@@ -37,7 +37,6 @@ class AuthorityClientKeyTest extends TestCase
         Schema::create('authority_naan', function (Blueprint $table) {
             $table->uuid('authority_id'); $table->unsignedBigInteger('naan_id'); $table->timestamps();
         });
-        Schema::create('institutions', function (Blueprint $table) { $table->id(); $table->uuid('authority_id'); });
         Schema::create('settings', function (Blueprint $table) {
             $table->id(); $table->unsignedBigInteger('user_id'); $table->string('name'); $table->string('value')->nullable();
         });

@@ -244,12 +244,6 @@ return [
             'active' => ['regex:~^dashboard/(naans$|naan/)~'],
             'icon' => 'fas fa-hashtag',
         ],
-        [
-            'text' => 'Institutions',
-            'route' => 'institutions.index',
-            'active' => ['regex:~^dashboard/(institutions$|institution/)~'],
-            'icon' => 'fas fa-building',
-        ],
         ['header' => 'OPERATIONS'],
         [
             'text' => 'Workers',
@@ -259,7 +253,7 @@ return [
         ],
         [
             'text' => 'Published ARKs',
-            'route' => 'institutions.index-ark',
+            'route' => 'arks.index',
             'active' => ['regex:~^dashboard/arks$~'],
             'icon' => 'fas fa-link',
         ],
@@ -360,16 +354,6 @@ return [
                     'type' => 'css',
                     'asset' => false,
                     'location' => '//cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/css/select2.css',
-                ],
-            ],
-        ],
-        'Chartjs' => [
-            'active' => false,
-            'files' => [
-                [
-                    'type' => 'js',
-                    'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.0/Chart.bundle.min.js',
                 ],
             ],
         ],

@@ -37,19 +37,9 @@ class Authority extends Model
         });
     }
 
-    public function institutions()
-    {
-        return $this->hasMany(Institution::class, 'authority_id', 'id');
-    }
-
     public function naans()
     {
         return $this->belongsToMany(Naan::class, 'authority_naan', 'authority_id', 'naan_id')->withTimestamps();
-    }
-
-    public function balanceHistories()
-    {
-        return $this->hasMany(AuthorityBalanceHistory::class, 'authority_id', 'id');
     }
 
     public function walletTransfers()

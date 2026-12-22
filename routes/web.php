@@ -5,7 +5,6 @@ use App\Http\Controllers\Dashboard\HomeController;
 use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\MasterWalletController;
 use App\Http\Controllers\Dashboard\FundingController;
-use App\Http\Controllers\Dashboard\InstitutionController;
 use App\Http\Controllers\Dashboard\AuthorityController;
 use App\Http\Controllers\Dashboard\ArkController;
 use App\Http\Controllers\Dashboard\PidTransferController;
@@ -61,19 +60,12 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::get('authority/{authority}/add-naans', [AuthorityController::class, 'addNaans'])->name('authorities.addNaans');
             Route::post('authority/{authority}/sync-naans', [AuthorityController::class, 'syncNaans'])->name('authorities.syncNaans');
 
-            Route::delete('institution/destroy/{institution}', [InstitutionController::class, 'destroy'])->name('institutions.destroy');
-
             Route::delete('naan/destroy/{naan}', [NaanController::class, 'destroy'])->name('naans.destroy');
 
             Route::get('master-wallet', [MasterWalletController::class, 'index'])->name('master-wallet.index');
         });
 
         Route::middleware('can:operate-dashboard')->group(function () {
-            Route::get('institution/create', [InstitutionController::class, 'create'])->name('institutions.create');
-            Route::post('institution/create', [InstitutionController::class, 'store'])->name('institutions.store');
-            Route::get('institution/edit/{institution}', [InstitutionController::class, 'edit'])->name('institutions.edit');
-            Route::put('institution/{institution}', [InstitutionController::class, 'update'])->name('institutions.update');
-
             Route::get('naan/create', [NaanController::class, 'create'])->name('naans.create');
             Route::post('naans', [NaanController::class, 'store'])->name('naans.store');
             Route::get('naan/{naan}/edit', [NaanController::class, 'edit'])->name('naans.edit');
@@ -88,14 +80,11 @@ Route::group(['middleware' => ['https.protocol']], function () {
 
             Route::get('authorities', [AuthorityController::class, 'index'])->name('authorities.index');
             Route::get('authority/{authority}/api-data', [AuthorityController::class, 'apiData'])->name('authorities.apiData');
-            Route::get('authority/{authority}/balance-history', [AuthorityController::class, 'balanceHistoryData'])->name('authorities.balanceHistoryData');
             Route::get('authority/{authority}', [AuthorityController::class, 'show'])->name('authorities.show');
-
-            Route::get('institutions', [InstitutionController::class, 'index'])->name('institutions.index');
 
             Route::get('naans', [NaanController::class, 'index'])->name('naans.index');
 
-            Route::get('arks', [ArkController::class, 'index'])->name('institutions.index-ark');
+            Route::get('arks', [ArkController::class, 'index'])->name('arks.index');
             Route::get('arks/api/recent', [ArkController::class, 'recentApiData'])->name('arks.api.recent');
             Route::get('arks/api/count', [ArkController::class, 'countApiData'])->name('arks.api.count');
             Route::get('arks/api/metadata', [ArkController::class, 'metadataApiData'])->name('arks.api.metadata');

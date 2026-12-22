@@ -26,12 +26,10 @@ class AuthorityController extends Controller
 
     public function index()
     {
-        $total = Authority::count();
-        $authorities = Authority::withCount('institutions')
-            ->orderBy('name')
+        $authorities = Authority::orderBy('name')
             ->paginate(config('pagination.default'));
 
-        return view($this->viewPath . 'index', compact('authorities', 'total'));
+        return view($this->viewPath . 'index', compact('authorities'));
     }
 
     public function create()
@@ -131,7 +129,6 @@ class AuthorityController extends Controller
             return view($this->viewPath . 'show', compact('authority'));
         }
 
-        $authority->load('institutions', 'naans');
         $clientKeyState = ['status' => 'pending', 'public_key' => $authority->client_public_key, 'key_id' => null];
         if ($authority->wallet_address || $authority->isRegistered()) {
             $clientKeyState = ['status' => 'unavailable', 'public_key' => null, 'key_id' => null];
@@ -250,23 +247,15 @@ class AuthorityController extends Controller
 
     public function apiData(Authority $authority, AdminAuthorityApi $api)
     {
-        // Permission and balance reads can fail independently.
-        $naans = $api->authorizedNaans($authority->id);
-        $wallet = $api->walletBalance($authority->id);
-
-        if ($wallet !== null && auth()->user()->can('administer-dashboard')) {
-            $authority->fill($wallet)->save();
-            $last = $authority->balanceHistories()->latest('id')->first();
-            if (!$last || $last->balance != $wallet['balance']) {
-                $authority->balanceHistories()->create(['balance' => $wallet['balance']]);
-            }
-        }
+        $overview = $api->overview($authority->id);
+        $naans = $overview['naans'];
+        $balance = $overview['balance'];
 
         return response()->json([
             'naans_count' => $naans === null ? 'Unavailable' : count($naans),
             'naans' => $naans,
-            'balance' => $wallet === null ? 'Unavailable' : number_format($wallet['balance'], 4) . ' dark',
-            'wallet_address' => $wallet['wallet_address'] ?? $authority->wallet_address,
+            'balance' => $balance === null ? 'Unavailable' : number_format($balance, 4) . ' dark',
+            'wallet_address' => $overview['wallet_address'] ?? $authority->wallet_address,
         ]);
     }
 
@@ -282,25 +271,5 @@ class AuthorityController extends Controller
         return redirect()->route($result['success'] ? 'authorities.show' : 'authorities.addNaans', $authority->id)
             ->withInput($request->only('naan'))
             ->with(['message' => $result['message'], 'code' => $result['success'] ? 'success' : 'danger']);
-    }
-
-    public function balanceHistoryData(Authority $authority)
-    {
-        $histories = $authority->balanceHistories()
-            ->orderBy('created_at', 'asc')
-            ->get();
-
-        $labels = [];
-        $data = [];
-
-        foreach ($histories as $history) {
-            $labels[] = $history->created_at->format('d/m H:i:s');
-            $data[] = $history->balance;
-        }
-
-        return response()->json([
-            'labels' => $labels,
-            'data' => $data
-        ]);
     }
 }

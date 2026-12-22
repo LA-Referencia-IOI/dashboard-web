@@ -1,6 +1,6 @@
 # Dashboard architecture and operational boundaries
 
-The Dashboard is a Laravel application for operators and institutional users.
+The Dashboard is a Laravel application for administrators, operators and viewers.
 Its MySQL records, the Admin API's blockchain records and the Minter's
 publication state are separate stores. The [README](../README.md) describes the
 deployer's generated configuration and startup; this page maps the application
@@ -20,7 +20,7 @@ flowchart LR
 ```
 
 `routes/web.php` groups Dashboard routes under `/dashboard` and Laravel's
-`auth` middleware. Institution forms manage contact and registry details.
+`auth` middleware. The registry contains authorities and NAANs.
 The deployer inventory defines the nodes and their network connections.
 The edge prefix is deployment-specific; for example, the gateway may publish
 `/dashboard` beneath `/admin/`. `TrustProxies` trusts forwarded headers from
@@ -36,7 +36,7 @@ all proxies, so network policy must restrict direct access to the application.
 | `app/Http/Controllers/Dashboard/WorkerController.php` | Minter worker status and error views; full status is cached for 30 seconds |
 | `app/Http/Controllers/Dashboard/LivenessController.php` | Fixed read probes, role-based visibility and links to observability tools |
 | `app/Services/LivenessDiagnostic.php` | Validate each service response and produce a controlled status and message |
-| `app/Models/`, `database/migrations/` | Local users, authorities, NAANs, institutions and related records |
+| `app/Models/`, `database/migrations/` | Local users, authorities, NAANs and related records |
 | `config/services.php` | Service and observability URL configuration |
 
 The Dashboard never reads or writes the historical `arks` table. Minter manages
@@ -46,6 +46,11 @@ Dashboard authority registration coordinates a local record with a remote Admin
 transaction. A pending local authority is not proof that registration succeeded.
 See [authority-first architecture](authority-first-architecture.md) for the
 local entity relationships.
+
+For an active authority, the list and details views use the same read-only
+`api-data` endpoint. One `GET /api/v1/admin/authority/{uuid}` supplies the
+wallet and permissions. Administrator-only checks for ownership and client
+keys remain separate. The number of authorities comes from the paginator.
 
 ## Authentication and external calls
 

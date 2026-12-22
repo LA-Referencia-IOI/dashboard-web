@@ -9,7 +9,7 @@ Steps performed:
   2. Create .env from .env.example (if missing), sync DB credentials with docker-compose.yml
   3. Start Docker containers (docker-compose up -d)
   4. Wait for MySQL to be ready
-  5. Install NPM dependencies (leaflet)
+  5. Install NPM dependencies
   6. Install PHP dependencies (composer install) inside the container
   7. Generate Laravel APP_KEY
   8. Run database migrations
@@ -255,7 +255,7 @@ def step_install_npm():
 
     if check_command_exists("npm"):
         run("npm install", cwd=PROJECT_DIR)
-        log_ok("NPM dependencies installed (leaflet)")
+        log_ok("NPM dependencies installed")
     else:
         log_warn("npm not found on host. Skipping NPM install.")
         log_warn("You may need to run 'npm install' manually.")
