@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Services\WorkerSummary;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,13 @@ class WorkerController extends Controller
             return response()->json(['error' => 'Invalid status detail'], 422);
         }
 
-        return $this->query($request, $detail);
+        // Filter after the shared cache, including on refresh and lock contention.
+        // Never cache a role-specific response under the shared Minter key.
+        $result = $this->query($request, $detail);
+        if ($result->isOk() && !optional($request->user())->can('operate-dashboard')) {
+            $result = response()->json(WorkerSummary::forViewer($result->getData()));
+        }
+        return $result->header('Cache-Control', 'private, no-store');
     }
 
     public function errors(Request $request)

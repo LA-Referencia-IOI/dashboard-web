@@ -91,9 +91,31 @@ All authenticated profiles have read access. The count and recent list come
 from Admin API. Resolver supplies the original document on demand. An empty
 recent list only describes the events returned by the latest query.
 
+### Worker monitoring
+
+Open **Operations → Workers** for process status and queue counts. Viewer
+receives aggregate observations. Operator and Administrator can also inspect
+internal diagnostics in the status JSON and open the detailed failure list.
+
+The replication card separates ARKs awaiting publication from published
+ARKs awaiting durability confirmation. **Due** includes eligible retries.
+**Scheduled** means the next check is in the future. A pending confirmation
+does not establish that a peer lacks the content.
+
+Read the two thresholds as required copies of each CID (L1 and L2). With
+`pin_everywhere`, Cluster manages pinning on all peers and Minter continues
+checking durability during minting. With finite replication, Minter may
+request additional allocations when critical work clears. An accepted
+request still needs confirmation. **Policy not reported** means Minter did
+not return a boolean policy. The Dashboard never infers it from the thresholds.
+
+The last cycle counts observed CIDs separately from the ARK queues. A
+first-copy check may report only a lower bound. Temporary deferrals can be
+retried. Permanent failures appear in their own count.
+
 ### Liveness and status hub
 
-Open **Operations → Workers** for worker status. For service checks, open
+For service checks, open
 **Operations → dARK Liveness** at `dashboard/tests/api-health`. This page
 
 - runs live checks against the platform endpoints configured through

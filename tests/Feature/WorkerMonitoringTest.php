@@ -23,9 +23,7 @@ class WorkerMonitoringTest extends TestCase
             'cache.default' => 'array',
         ]);
         $this->artisan('migrate')->assertExitCode(0);
-        $this->actingAs(User::create([
-            'profile' => 3, 'name' => 'Operator', 'email' => 'operator@example.org', 'password' => bcrypt('test'),
-        ]));
+        $this->signInAs(3);
     }
 
     private function status(int $total = 0): array
@@ -37,6 +35,102 @@ class WorkerMonitoringTest extends TestCase
             'errors' => ['total' => $total],
             'infrastructure' => ['rpc' => ['available' => false], 'storage' => ['available' => true]],
         ];
+    }
+
+    private function signInAs(int $profile): void
+    {
+        $this->actingAs(User::create([
+            'profile' => $profile, 'name' => 'Member', 'email' => uniqid('member') . '@example.org',
+            'password' => bcrypt('test'),
+        ]));
+    }
+
+    private function diagnostics(): array
+    {
+        $data = $this->status(3);
+        $data['workers']['chain']['last_error'] = 'internal chain diagnostic';
+        $data['workers']['replication'] = [
+            'alive' => true, 'process_state' => 'SLEEPING', 'last_error' => 'internal exception',
+            'last_cycle_at' => '2026-03-05T12:15:00',
+            'totals' => ['processed' => 17, 'trace' => 'internal exception'],
+            'last_cycle' => ['observed' => 6, 'advanced' => 2, 'trace' => 'internal details'],
+            'replication_metrics' => ['confirmed_cids' => 7, 'pending_cids' => 1, 'batch_latency_ms' => 0],
+        ];
+        $data['workload']['replication'] = [
+            'failed' => 0, 'arks_awaiting_durability' => 5,
+            'waiting_reasons' => ['replica_target' => 2, 'internal reason' => 1],
+            'by_stage' => ['replication' => ['ready_now' => 3, 'waiting' => 2, 'trace' => 'internal trace']],
+        ];
+        $data['configuration']['replication'] = [
+            'pin_everywhere' => true, 'publish_after_replicas' => 2, 'target_replicas' => 4,
+            'internal_url' => 'http://internal.test',
+        ];
+        $data['infrastructure']['rpc']['last_error'] = 'internal rpc details';
+        $data['infrastructure']['storage']['last_error'] = 'internal storage details';
+        $data['infrastructure']['storage']['available_peers'] = 2;
+        $data['errors']['items'] = [['ark' => 'internal PID']];
+        $data['backlog_age'] = ['count' => 4, 'p95_seconds' => 1.5, 'trace' => 'internal exception'];
+        $data['new_field'] = 'internal';
+        return $data;
+    }
+
+    public function test_viewer_projection_applies_after_cache_reads_and_refreshes_in_both_directions(): void
+    {
+        $body = $this->diagnostics();
+        Http::fake(['*' => Http::response($body)]);
+        $this->getJson(self::FULL)->assertOk()->assertExactJson($body);
+        foreach ([2, 1] as $profile) {
+            $this->signInAs($profile);
+            $this->getJson(self::FULL)->assertOk()->assertDontSee('internal')
+                ->assertHeader('Cache-Control', 'no-store, private')
+                ->assertJsonPath('workers.replication.last_cycle.observed', 6)
+                ->assertJsonPath('workers.replication.totals.processed', 17)
+                ->assertJsonPath('backlog_age.p95_seconds', 1.5)
+                ->assertJsonPath('workers.replication.replication_metrics.batch_latency_ms', 0)
+                ->assertJsonPath('workload.replication.arks_awaiting_durability', 5)
+                ->assertJsonPath('workload.replication.by_stage.replication.ready_now', 3)
+                ->assertJsonPath('workload.replication.waiting_reasons.replica_target', 2)
+                ->assertJsonPath('configuration.replication.pin_everywhere', true)
+                ->assertJsonPath('configuration.replication.publish_after_replicas', 2)
+                ->assertJsonPath('configuration.replication.target_replicas', 4)
+                ->assertJsonPath('infrastructure.storage.available_peers', 2)
+                ->assertJsonPath('infrastructure.rpc.available', false)
+                ->assertJsonPath('errors.total', 3);
+            $this->getJson(self::ERRORS)->assertForbidden();
+        }
+        Http::assertSentCount(1);
+        $this->getJson(self::FULL . '&refresh=1')->assertOk()->assertDontSee('internal');
+        $this->signInAs(0);
+        $this->getJson(self::FULL)->assertOk()->assertExactJson($body);
+        Http::assertSentCount(2);
+    }
+
+    public function test_viewer_never_receives_unfiltered_status_even_on_a_cold_cache_or_partial_read(): void
+    {
+        $data = $this->diagnostics();
+        $data['configuration']['replication']['pin_everywhere'] = false;
+        $data['workers']['replication']['last_cycle']['duration_seconds'] = ['error' => 'internal failure'];
+        $data['workers']['replication']['pause_reason'] = 'internal timeout';
+        $data['workers']['replication']['last_cycle_at'] = 'internal path';
+        Http::fake(['*' => Http::response($data)]);
+        $this->signInAs(2);
+        foreach (['simple', 'infrastructure', 'workload', 'full'] as $detail) {
+            $this->getJson(self::API . '?detail=' . $detail)->assertOk()
+                ->assertDontSee('internal')->assertDontSee('last_error')
+                ->assertJsonPath('configuration.replication.pin_everywhere', false)
+                ->assertJsonPath('workers.chain.alive', false);
+        }
+        $this->signInAs(3);
+        $this->getJson(self::FULL)->assertOk()->assertExactJson($data);
+        Http::assertSentCount(4);
+    }
+
+    public function test_viewer_receives_the_same_unavailable_status_when_minter_fails(): void
+    {
+        $this->signInAs(2);
+        Http::fakeSequence()->push(['detail' => 'internal'], 503)->push(['overall' => 'ok']);
+        $this->getJson(self::FULL)->assertStatus(503)->assertDontSee('internal');
+        $this->getJson(self::FULL)->assertStatus(502);
     }
 
     public function test_only_full_status_is_cached_and_success_expires_after_thirty_seconds(): void

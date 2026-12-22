@@ -34,6 +34,7 @@ all proxies, so network policy must restrict direct access to the application.
 | `app/Http/Controllers/Dashboard/ArkController.php` | Published ARK counts and recent events from Admin API, original metadata from Resolver |
 | `app/Http/Controllers/Dashboard/MasterWalletController.php` | Read current balance through Admin API and page through local authority transfers |
 | `app/Http/Controllers/Dashboard/WorkerController.php` | Minter worker status and error views; full status is cached for 30 seconds |
+| `app/Services/WorkerSummary.php` | Select the aggregate fields visible to Viewer after each status lookup, including shared cache hits |
 | `app/Http/Controllers/Dashboard/LivenessController.php` | Fixed read probes, role-based visibility and links to observability tools |
 | `app/Services/LivenessDiagnostic.php` | Validate each service response and produce a controlled status and message |
 | `app/Models/`, `database/migrations/` | Local users, authorities, NAANs and related records |

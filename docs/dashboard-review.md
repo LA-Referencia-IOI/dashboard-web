@@ -237,6 +237,26 @@ seconds for an in-flight refresh before reporting temporary unavailability.
 The file cache coordinates processes sharing its directory. The overview,
 partial status and failure lists remain uncached.
 
+The status endpoint applies `operate-dashboard` after the lookup, including
+refreshes and cache hits. Operator and Administrator keep the full Minter
+JSON. Viewer receives only selected process, workload, infrastructure and
+replication fields. The projection omits exception text, URLs, arbitrary
+nested fields, per-ARK records and unknown diagnostic fields. Both the
+detailed error page and its JSON endpoint require the operator gate. The
+private server cache holds the complete validated status, so restrict access
+to its directory. Browser responses use `private, no-store`.
+
+The replication card uses `configuration.replication.pin_everywhere` from
+Minter. Missing policy is explicitly unknown. The two thresholds are
+independent of allocation policy. A critical backlog can delay finite
+promotion requests while mixed pages still check published ARKs. The UI
+does not interpret `maintenance_blocked_by` as a halt in durability checks.
+It uses `arks_awaiting_durability` for the total, falling back to the older
+`maintenance_ready` field. An omitted stage in a reported breakdown is empty.
+A missing breakdown renders as unavailable. The last cycle shows observed
+CIDs separately from ARK counts and transient deferrals separately from
+permanent failures. All diagnostic labels render as text.
+
 ## Retired Accounts module
 
 The eleven legacy Accounts routes have been removed, including manager
@@ -598,3 +618,21 @@ a JSON-RPC error (-32603) alongside a live Besu process, a disconnected Admin
 API, failed Minter database and storage, degraded Resolver storage, Store
 HTTP 503 with zero visible peers out of one required, a responding Kubo and
 a Cluster unable to confirm its Kubo identity. No deployment was queried.
+
+### Worker visibility and replication
+
+Local checks passed on PHP 8.3 and SQLite (194 tests, 2,814 assertions), with
+19 Node tests and a two-process cache check. Two concurrent refreshes made
+one simulated Minter call. Tests covered both cache population orders,
+explicit refresh, partial reads, failed reads, restricted error routes and
+unexpected nested data. The view tests covered both policies, an absent
+policy, non-default thresholds, zero counts and an unavailable last cycle.
+
+A separate local contract check passed FastAPI test-client responses through
+Laravel and the worker view using a simulated DOM. Both policies used a
+publication threshold of 2 and a durability target of 4. With metadata work
+pending, the card showed one due availability check and two published ARKs
+awaiting durability (one due and one scheduled). The recorded cycle had four
+observed CIDs at target and two below. The operator diagnostics remained
+absent from the Viewer response. These are synthetic observations, not a
+measurement of live replicas.
