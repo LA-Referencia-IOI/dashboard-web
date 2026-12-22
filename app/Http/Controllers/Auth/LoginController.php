@@ -53,5 +53,10 @@ class LoginController extends Controller
             'last_login_at' => Carbon::now()->toDateTimeString(),
             'last_login_ip' => $request->getClientIp(),
         ]);
+
+        if ($user->must_change_password) {
+            $request->session()->put('initial_login', true);
+            return redirect()->route('initial-password.edit');
+        }
     }
 }

@@ -76,13 +76,40 @@ No database migration or storage cleanup is required. Existing files and
 their records in `files` and `file_user` remain in place. A direct URL can
 still serve a previously published file if the web server exposes it.
 
+## Initial administrator
+
+The deployer sends a dataset UUID to `dashboard:bootstrap-admin` through
+stdin. Only an empty, uninitialized database requests credentials. The
+deployer saves a private file locally before it sends the name, email and
+random temporary password through stdin. The command hashes the password
+and inserts one Administrator with `must_change_password` set. A singleton
+row in `dashboard_bootstrap` records the dataset UUID in the same transaction.
+The receipt survives renaming and deleting the user. An unmatched dataset
+or an existing user without a receipt blocks initialization.
+
+A temporary login allows the password form and logout. Dashboard requests
+redirect to the form and JSON requests return 403. The user must confirm the
+temporary password and choose a different, confirmed password. A concurrent
+session authenticated with the old password must log in again.
+
+The isolated test suite covers repeated migrations, response loss, edited
+accounts, deletion, conflicts, a second session and gateway prefixes.
+Run `php vendor/bin/phpunit --filter InitialAdministratorTest` in the
+[testing environment](development.md#tests).
+
 ## Rollout and existing accounts
+
+The migration `2026_12_21_000001_initialize_dashboard_access` adds a flag
+defaulting to false and an empty receipt table. Existing installations keep
+their accounts and passwords. A normal code update retains the migration
+job receipt. Plan schema upgrades separately through the deployer. Never
+run initialization to repair a missing administrator in an existing database.
+Review any pre-existing demonstration accounts before allowing access.
 
 1. Confirm a working administrator account before updating. Review existing
    accounts, including any created while registration was open. Dashboard
    access is global, including contact details and operational summaries.
-2. Keep the existing integer column. No migration or bulk reassignment is
-   needed. ID 0 retains Administrator and ID 2 becomes Viewer. Historical
+2. The profile column and existing role assignments stay unchanged. ID 0 retains Administrator and ID 2 becomes Viewer. Historical
    Institution accounts (1) receive Viewer access. Unknown IDs are denied.
 3. Assign Operator (3) explicitly where needed. The account form offers only
    the three current roles and defaults to Viewer. Saving a legacy account

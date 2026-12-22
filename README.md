@@ -37,7 +37,7 @@ The rendered application bundle contains three services for this component:
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `dashboard`         | Laravel application served by the pinned `ambientum/php:8.0-nginx` image; the component checkout is bind-mounted at `/var/www/app` |
 | `dashboard-mysql`   | MySQL 8.0 database                                                                                          |
-| `dashboard-migrate` | One-shot setup container: `php composer.phar install --no-dev`, `php artisan optimize:clear`, then `php artisan migrate --force --seed` |
+| `dashboard-migrate` | One-shot setup container: `php composer.phar install --no-dev`, `php artisan optimize:clear`, then `php artisan migrate --force` |
 
 Each service receives an env file rendered from the resolved inventory plus the
 shared `dashboard-runtime-env` secret (private runtime values such as the
@@ -162,16 +162,17 @@ compatible trusted TLS/proxy arrangement; the deployed Dashboard connection
 alone does not establish mTLS. The Dashboard trusts forwarded proxy headers,
 so only trusted proxies should be able to reach its application listener.
 
-### Default credentials
+### First login
 
-Created by the migrations/seeders run by `dashboard-migrate` (password
-`password` for all accounts):
+For a new database, dark-deployer creates a single Administrator. Configure
+the name and email with `applications.dashboards.<id>.initial_admin`. The
+default login is `admin@dashboard.invalid`. The installer reports the path
+of the local 0600 JSON file containing the temporary password. Retrieve it
+on the creating controller and change it on first login. Remove the file
+after confirming the new login. No password is shipped in this repository.
 
-| Profile       | Email                        |
-| ------------- | ---------------------------- |
-| Administrator | `admin@darkpid.com`          |
-| Viewer (legacy) | `instituition@darkpid.com`   |
-| Viewer        | `user@darkpid.com`           |
+Migrations and seeds never create users. The [access review](docs/dashboard-review.md)
+describes the database receipt, recovery behavior and checks for existing installations.
 
 ### Legacy installer
 

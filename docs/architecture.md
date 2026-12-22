@@ -51,7 +51,9 @@ disabled. Only administrators can manage users. Each authenticated Dashboard
 route uses one of three Laravel gates defined in the Auth service provider.
 Menus and forms use those same gates. Review the
 [current profile matrix](dashboard-review.md) before granting access.
-The seeded example accounts must be changed or disabled before exposure.
+Only the installation command creates the initial Administrator. Migrations
+and seeders never provision accounts. The first login requires a password
+change before any protected page or API can be used.
 
 Admin requests in `AdminAuthorityApi` use Laravel's HTTP client and do not
 configure a client certificate. Admin's optional mTLS gate requires a separately

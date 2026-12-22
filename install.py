@@ -12,9 +12,9 @@ Steps performed:
   5. Install NPM dependencies (leaflet)
   6. Install PHP dependencies (composer install) inside the container
   7. Generate Laravel APP_KEY
-  8. Run database migrations and seeders
+  8. Run database migrations
   9. Create storage symbolic link
- 10. Display success message with access URL and default credentials
+ 10. Display success message with access URL
 
 Usage:
   python3 install.py          # Full installation
@@ -290,12 +290,12 @@ def step_generate_key():
     log_ok("APP_KEY generated")
 
 
-def step_migrate_seed():
-    """Step 8: Run database migrations and seeders."""
-    log_step(8, TOTAL_STEPS, "Running database migrations and seeders...")
+def step_migrate():
+    """Step 8: Run database migrations."""
+    log_step(8, TOTAL_STEPS, "Running database migrations...")
 
-    docker_exec("cd /var/www/app && php artisan migrate --step --seed --force")
-    log_ok("Migrations and seeders executed")
+    docker_exec("cd /var/www/app && php artisan migrate --step --force")
+    log_ok("Migrations executed")
 
 
 def step_storage_link():
@@ -342,15 +342,7 @@ def print_success():
 
   {Colors.BOLD}Application URL:{Colors.RESET}  {APP_URL}/login
 
-  {Colors.BOLD}Default credentials:{Colors.RESET}
-  ┌──────────────────┬──────────────────────────────┐
-  │ Profile          │ Email                        │
-  ├──────────────────┼──────────────────────────────┤
-  │ Administrator    │ admin@darkpid.com            │
-  │ Institution      │ instituition@darkpid.com     │
-  │ User             │ user@darkpid.com             │
-  └──────────────────┴──────────────────────────────┘
-  Password for all: {Colors.BOLD}password{Colors.RESET}
+  Initial account provisioning is managed by dark-deployer.
 
   {Colors.YELLOW}Tip:{Colors.RESET} To stop the application:
     docker compose down
@@ -384,7 +376,7 @@ def main():
     step_install_npm()
     step_install_composer()
     step_generate_key()
-    step_migrate_seed()
+    step_migrate()
     step_storage_link()
 
     print_success()

@@ -45,12 +45,13 @@ Provision a separate MySQL 8.0 development database and configure `DB_HOST`,
 
 ```bash
 php artisan config:clear
-php artisan migrate --seed
+php artisan migrate
 php artisan serve --host=127.0.0.1 --port=8081
 ```
 
-Migrations and seeds write data; use your separate development database. The
-seeded admin account is `admin@darkpid.com` / `password`. Set upstream Admin,
+Use a separate development database. Migrations create no accounts.
+Use the deployer for a login-enabled lab. The isolated first-login tests
+create their own disposable database and temporary password. Set upstream Admin,
 Minter, Resolver and Store URLs using the variables in the README. For full
 integration without publishing private APIs, run the PHP development process on
 the lab Docker network, with separate database/configuration and port 8081.

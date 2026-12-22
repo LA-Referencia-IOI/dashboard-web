@@ -1,4 +1,6 @@
 <?php
+use App\Http\Controllers\Auth\InitialPasswordController;
+use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Controllers\Dashboard\HomeController;
 use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\MasterWalletController;
@@ -27,7 +29,12 @@ Route::group(['middleware' => ['https.protocol']], function () {
     Route::redirect('/', '/login')->name('site.index');
     Route::view('/documentation', 'lanpage.documentation')->name('site.documentation');
 
-    Route::group(['middleware' => ['auth'], 'namespace' => 'Dashboard', 'prefix' => 'dashboard'], function () {
+    Route::middleware('auth')->group(function () {
+        Route::get('initial-password', [InitialPasswordController::class, 'edit'])->name('initial-password.edit');
+        Route::post('initial-password', [InitialPasswordController::class, 'update'])->name('initial-password.update');
+    });
+
+    Route::group(['middleware' => ['auth', RequirePasswordChange::class], 'namespace' => 'Dashboard', 'prefix' => 'dashboard'], function () {
         Route::middleware('can:administer-dashboard')->group(function () {
             Route::get('users', [UserController::class, 'index'])->name('users.index');
             Route::get('user/create', [UserController::class, 'create'])->name('users.create');
