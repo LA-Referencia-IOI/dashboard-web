@@ -349,8 +349,18 @@ permissions. The dedicated ARK view omits the duplicate name column. The
 count and recent list use a shared Admin API client path. Zero and an empty
 list are valid results. Failed responses and malformed payloads display an
 unavailable state. Admin API can cache results and the event scan is bounded.
-An interrupted upstream scan may still return a partial list with HTTP 200.
-The Dashboard cannot establish completeness from this response.
+Core-lib discards events if a required window fails even at 64 blocks.
+Admin API returns 503 and skips the cache. The existing view shows
+“Recent ARKs unavailable” and still accepts an empty successful scan.
+The 100,000-block lookback limits coverage even when every request succeeds.
+
+Local regression tests cover a failure before and after the first event,
+immediate retry, caching a successful empty result, and the proxy and view
+messages. Both authority GETs now reuse the wallet returned by the UUID
+lookup. Tests assert one lookup and one balance read, including zero ETH.
+For 15 active rows this implies 30 logical chain reads instead of 45.
+The browser still sends 15 requests. This estimate excludes transport
+retries and does not measure live latency.
 
 Creation events contain the initial owner, target and L1 CID. The metadata
 button requests `?metadata=original` for the selected PID through Resolver,
