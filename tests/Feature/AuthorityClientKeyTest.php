@@ -58,7 +58,9 @@ class AuthorityClientKeyTest extends TestCase
     public function test_create_submits_key_and_only_validated_fields(): void
     {
         $key = base64_encode(str_repeat("\x07", 32));
-        Http::fake(['*' => Http::response(['wallet_address' => '0xwallet', 'active' => true], 200)]);
+        Http::fake(fn ($request) => Http::response([
+            'uuid' => $request['uuid'], 'wallet_address' => '0x' . str_repeat('a', 40), 'active' => true,
+        ]));
         $response = $this->post(route('authorities.store'), ['creation_token' => $this->creationToken(), 'name' => 'Example', 'responsible' => 'Operator',
             'email' => 'operator@example.org', 'client_public_key' => $key, 'id' => 'injected', 'status' => 'disabled']);
         $authority = Authority::first();
@@ -66,6 +68,7 @@ class AuthorityClientKeyTest extends TestCase
         $this->assertNotSame('injected', $authority->id);
         $this->assertSame('active', $authority->status);
         $this->assertSame($key, $authority->client_public_key);
+        Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request['client_public_key'] === $key);
     }
 
@@ -79,6 +82,34 @@ class AuthorityClientKeyTest extends TestCase
         $this->assertSame($key, Authority::first()->client_public_key);
     }
 
+    public function test_repeated_creation_after_a_lost_reply_keeps_one_pending_authority(): void
+    {
+        $data = [
+            'creation_token' => $this->creationToken(), 'name' => 'Example', 'responsible' => 'Operator',
+            'email' => 'operator@example.org',
+        ];
+        Http::fakeSequence()->push([], 503)->push([], 503);
+        $this->post(route('authorities.store'), $data)->assertSessionHas('code', 'warning');
+        $authority = Authority::sole();
+        $this->post(route('authorities.store'), $data)->assertRedirect(route('authorities.show', $authority));
+        $this->assertSame('pending', Authority::sole()->status);
+        Http::assertSentInOrder([
+            fn ($request) => $request->method() === 'POST' && $request['uuid'] === $authority->id,
+            fn ($request) => $request->method() === 'GET' && str_ends_with($request->url(), '/' . $authority->id),
+        ]);
+    }
+
+    public function test_pending_key_is_only_saved_for_future_registration(): void
+    {
+        Http::fake();
+        $authority = $this->authority();
+        $new = base64_encode(str_repeat('b', 32));
+        $this->put(route('authorities.clientKey', $authority), ['client_public_key' => $new])
+            ->assertSessionHas('code', 'info');
+        $this->assertSame($new, $authority->fresh()->client_public_key);
+        Http::assertNothingSent();
+    }
+
     public function test_replacement_is_separate_from_contact_edit_and_requires_confirmation(): void
     {
         $old = base64_encode(str_repeat("\x07", 32)); $new = base64_encode(str_repeat("\x09", 32));
@@ -86,9 +117,11 @@ class AuthorityClientKeyTest extends TestCase
         $this->put(route('authorities.update', $authority), ['name' => 'Renamed', 'responsible' => 'Operator',
             'email' => 'operator@example.org', 'client_public_key' => $new]);
         $this->assertSame($old, $authority->fresh()->client_public_key);
-        Http::fake(['*' => Http::sequence()->push(['status' => 'success', 'transaction_hash' => 'confirmed'], 200)->push([], 503)]);
+        Http::fakeSequence()->push(['status' => 'success', 'transaction_hash' => str_repeat('a', 64)])
+            ->push([], 503)->push([], 503);
         $this->put(route('authorities.clientKey', $authority), ['client_public_key' => $new])->assertSessionHas('code', 'success');
         $this->assertSame($new, $authority->fresh()->client_public_key);
+        Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request->method() === 'PUT' && $request['client_public_key'] === $new);
         $this->put(route('authorities.clientKey', $authority), ['client_public_key' => $old])->assertSessionHas('code', 'danger');
         $this->assertSame($new, $authority->fresh()->client_public_key);

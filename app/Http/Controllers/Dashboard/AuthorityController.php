@@ -6,17 +6,23 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\AuthorityRequest;
 use App\Models\Authority;
 use App\Models\Naan;
-use App\Services\NaanAuthorization;
 use App\Models\WalletTransfer;
 use App\Services\AdminAuthorityApi;
+use App\Services\NaanAuthorization;
 use App\Support\Ed25519PublicKey;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
-use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class AuthorityController extends Controller
 {
+    private const BUSY = 'The Admin wallet is busy. Wait for the current operation to finish before retrying.';
+    private const LOCAL_FAILURE = 'Admin confirmed the change, but the Dashboard could not save it locally. Check the registry before any further action. Do not resend.';
+
     private $viewPath = 'dashboard.authority.';
 
     public function index()
@@ -42,7 +48,7 @@ class AuthorityController extends Controller
         return view($this->viewPath . 'create', compact('creationToken'));
     }
 
-    public function store(AuthorityRequest $request)
+    public function store(AuthorityRequest $request, AdminAuthorityApi $api)
     {
         $data = $request->validated();
         try {
@@ -77,7 +83,7 @@ class AuthorityController extends Controller
             }
             return $this->existingCreation($authority);
         }
-        $result = $this->registerOnChain($authority);
+        $result = $this->registerOnChain($authority, $api);
         return redirect()->route('authorities.show', $authority->id)->with($result);
     }
 
@@ -89,31 +95,38 @@ class AuthorityController extends Controller
         ]);
     }
 
-    private function registerOnChain(Authority $authority): array
+    private function registerOnChain(Authority $authority, AdminAuthorityApi $api): array
     {
         try {
-            $api = app(AdminAuthorityApi::class);
             $response = $api->register($authority->id, $authority->client_public_key);
-            if ($response->status() === 409) {
-                // Existence is not evidence of current active status or key assignment.
-                $response = $api->authority($authority->id);
+            if (AdminAuthorityApi::conflict($response) === 'ADMIN_WALLET_BUSY') {
+                return ['message' => self::BUSY, 'code' => 'warning'];
             }
-            if (!$response->successful() || !$response->json('wallet_address')) {
-                return ['message' => 'Authority saved locally. Blockchain registration could not be confirmed. Retry registration from this page.', 'code' => 'warning'];
-            }
-            $authority->wallet_address = $response->json('wallet_address');
-            if (AdminAuthorityApi::validBalance($response->json('balance_eth'))) {
-                $authority->balance = $response->json('balance_eth');
-            }
-            $authority->status = $response->json('active') ? 'active' : 'disabled';
-            $authority->save();
-            return ['message' => 'Authority registration confirmed. Check Minter access below for the current public key.', 'code' => 'success'];
-        } catch (\Throwable $error) {
-            return ['message' => 'Authority saved locally. Admin API could not confirm blockchain registration. Check its status before retrying.', 'code' => 'warning'];
+            $record = $api->confirmedRegistration($authority->id, $response);
+        } catch (ConnectionException | RuntimeException $error) {
+            $record = null;
+        }
+        if (!$record) {
+            return ['message' => 'Authority saved locally. Check its registration in Admin before retrying.', 'code' => 'warning'];
+        }
+        if (!$this->saveConfirmed($authority, $record)) {
+            return ['message' => self::LOCAL_FAILURE, 'code' => 'danger'];
+        }
+
+        return ['message' => 'Authority registration confirmed. Check Minter access below for the current public key.', 'code' => 'success'];
+    }
+
+    private function saveConfirmed(Authority $authority, array $fields): bool
+    {
+        // A database error cannot undo a confirmed blockchain change.
+        try {
+            return $authority->fill($fields)->save();
+        } catch (QueryException $error) {
+            return false;
         }
     }
 
-    public function show(Authority $authority)
+    public function show(Authority $authority, AdminAuthorityApi $api)
     {
         if (!auth()->user()->can('administer-dashboard')) {
             return view($this->viewPath . 'show', compact('authority'));
@@ -124,25 +137,16 @@ class AuthorityController extends Controller
         if ($authority->wallet_address || $authority->isRegistered()) {
             $clientKeyState = ['status' => 'unavailable', 'public_key' => null, 'key_id' => null];
             try {
-                $response = app(AdminAuthorityApi::class)->clientKey($authority->id);
-                if ($response->successful() && $response->json('uuid') === $authority->id && is_bool($response->json('active'))) {
-                    $key = $response->json('client_public_key');
-                    $key = $key === null ? null : Ed25519PublicKey::normalize($key);
-                    $clientKeyState = [
-                        'status' => $response->json('active') ? ($key ? 'registered' : 'missing') : 'inactive',
-                        'public_key' => $key,
-                        'key_id' => $key ? hash('sha256', base64_decode($key, true)) : null,
-                    ];
-                }
-            } catch (\Throwable $error) {
+                $clientKeyState = $api->clientKey($authority->id) ?? $clientKeyState;
+            } catch (ConnectionException | RuntimeException $error) {
                 // Do not confuse an unavailable registry with an absent key.
             }
         }
-        $ownership = null;
         try {
-            $response = app(AdminAuthorityApi::class)->ownership($authority->id);
-            if ($response->successful()) { $ownership = $response->json(); }
-        } catch (\Throwable $error) {}
+            $ownership = $api->ownership($authority->id);
+        } catch (ConnectionException | RuntimeException $error) {
+            $ownership = null;
+        }
         return view($this->viewPath . 'show', compact('authority', 'clientKeyState', 'ownership'));
     }
 
@@ -157,7 +161,7 @@ class AuthorityController extends Controller
         return view($this->viewPath . 'add-naans', compact('authority', 'availableNaans', 'authorized'));
     }
 
-    public function syncNaans(\Illuminate\Http\Request $request, Authority $authority, NaanAuthorization $authorization)
+    public function syncNaans(Request $request, Authority $authority, NaanAuthorization $authorization)
     {
         $data = $request->validate([
             'naans' => 'required|array|min:1',
@@ -184,23 +188,33 @@ class AuthorityController extends Controller
             ->with(['message' => 'Authority updated successfully.', 'code' => 'success']);
     }
 
-    public function deactivate(\Illuminate\Http\Request $request, Authority $authority)
+    public function deactivate(Request $request, Authority $authority, AdminAuthorityApi $api)
     {
         $request->validate(['confirmation' => ['required', 'in:deactivate']]);
         try {
-            $response = app(AdminAuthorityApi::class)->deactivate($authority->id);
-            if (!$response->successful()) {
-                return back()->with(['message' => 'Authority could not be deactivated. Transfer all PIDs still owned on blockchain first. If the inventory is unavailable, restore it before retrying.', 'code' => 'warning']);
+            $response = $api->deactivate($authority->id);
+            $conflict = AdminAuthorityApi::conflict($response);
+            if ($conflict === 'ADMIN_WALLET_BUSY') {
+                return back()->with(['message' => self::BUSY, 'code' => 'warning']);
             }
-            $authority->status = 'disabled';
-            $authority->save();
-            return back()->with(['message' => 'Authority deactivated. Its record and history have been retained.', 'code' => 'success']);
-        } catch (\Throwable $error) {
-            return back()->with(['message' => 'Deactivation could not be confirmed. Refresh the authority status before retrying.', 'code' => 'warning']);
+            if ($conflict === 'AUTHORITY_HAS_ASSOCIATED_PIDS') {
+                return back()->with(['message' => 'Transfer the PIDs still owned by this authority before deactivation.', 'code' => 'warning']);
+            }
+            $confirmed = $api->deactivationConfirmed($authority->id, $response);
+        } catch (ConnectionException | RuntimeException $error) {
+            $confirmed = false;
         }
+        if (!$confirmed) {
+            return back()->with(['message' => 'Deactivation could not be confirmed. Check the authority in Admin before retrying.', 'code' => 'warning']);
+        }
+        if (!$this->saveConfirmed($authority, ['status' => 'disabled'])) {
+            return back()->with(['message' => self::LOCAL_FAILURE, 'code' => 'danger']);
+        }
+
+        return back()->with(['message' => 'Authority is inactive. Its record and history have been retained.', 'code' => 'success']);
     }
 
-    public function pids(\Illuminate\Http\Request $request, Authority $authority)
+    public function pids(Request $request, Authority $authority)
     {
         $page = max(1, (int) $request->query('page', 1));
         $ownership = null;
@@ -212,7 +226,7 @@ class AuthorityController extends Controller
         return view($this->viewPath . 'pids', compact('authority', 'ownership', 'targets', 'page'));
     }
 
-    public function transferPids(\Illuminate\Http\Request $request, Authority $authority)
+    public function transferPids(Request $request, Authority $authority)
     {
         $data = $request->validate([
             'target_authority_id' => ['nullable', 'uuid', 'required_without:external_target_authority_id'],
@@ -253,12 +267,12 @@ class AuthorityController extends Controller
         return $complete ? $redirect : $redirect->withInput($data);
     }
 
-    public function registerAuthority(Authority $authority)
+    public function registerAuthority(Authority $authority, AdminAuthorityApi $api)
     {
-        return redirect()->back()->with($this->registerOnChain($authority));
+        return redirect()->back()->with($this->registerOnChain($authority, $api));
     }
 
-    public function saveClientKey(\Illuminate\Http\Request $request, Authority $authority)
+    public function saveClientKey(Request $request, Authority $authority, AdminAuthorityApi $api)
     {
         $data = $request->validate([
             'client_public_key' => ['required', 'string', 'max:4096', new \App\Rules\Ed25519PublicKey],
@@ -270,17 +284,22 @@ class AuthorityController extends Controller
             return redirect()->back()->with(['message' => 'Public key saved for the pending authority. Register the authority to apply it on blockchain.', 'code' => 'info']);
         }
         try {
-            $response = app(AdminAuthorityApi::class)->replaceClientKey($authority->id, $key);
-            if (!$response->successful() || $response->json('status') !== 'success' || !$response->json('transaction_hash')) {
-                return redirect()->back()->withInput()->with(['message' => 'Public key change could not be confirmed. Check the current key before retrying.', 'code' => 'danger']);
+            $response = $api->replaceClientKey($authority->id, $key);
+            if (AdminAuthorityApi::conflict($response) === 'ADMIN_WALLET_BUSY') {
+                return back()->withInput()->with(['message' => self::BUSY, 'code' => 'danger']);
             }
-            // Local copy follows confirmation; blockchain remains the source of truth.
-            $authority->client_public_key = $key;
-            $authority->save();
-            return redirect()->back()->with(['message' => 'Public key registered on blockchain. The authority, wallet and PIDs are unchanged.', 'code' => 'success']);
-        } catch (\Throwable $error) {
-            return redirect()->back()->withInput()->with(['message' => 'Admin API could not confirm the public key change. Check the current key before retrying.', 'code' => 'danger']);
+            $confirmed = $api->keyConfirmed($authority->id, $key, $response);
+        } catch (ConnectionException | RuntimeException $error) {
+            $confirmed = false;
         }
+        if (!$confirmed) {
+            return back()->withInput()->with(['message' => 'Public key change could not be confirmed. Check the current key before retrying.', 'code' => 'danger']);
+        }
+        if (!$this->saveConfirmed($authority, ['client_public_key' => $key])) {
+            return back()->with(['message' => self::LOCAL_FAILURE, 'code' => 'danger']);
+        }
+
+        return back()->with(['message' => 'Public key confirmed on blockchain. The authority, wallet and PIDs are unchanged.', 'code' => 'success']);
     }
 
     public function apiData(Authority $authority, AdminAuthorityApi $api)
@@ -305,7 +324,7 @@ class AuthorityController extends Controller
         ]);
     }
 
-    public function fund(\Illuminate\Http\Request $request, Authority $authority, AdminAuthorityApi $api)
+    public function fund(Request $request, Authority $authority, AdminAuthorityApi $api)
     {
         $reply = function (array $payload, int $status = 200) use ($request, $authority) {
             if ($request->expectsJson()) {
@@ -336,9 +355,8 @@ class AuthorityController extends Controller
 
         // Funding always produces a transaction. Other Admin operations may
         // legitimately report success without a hash when already applied.
-        $hash = $response->json('transaction_hash');
-        if (!$response->ok() || $response->json('status') !== 'success'
-            || !is_string($hash) || !preg_match('/\A(?:0x)?[a-f0-9]{64}\z/i', $hash)) {
+        $hash = AdminAuthorityApi::confirmedHash($response);
+        if ($hash === null) {
             return $reply($unconfirmed, $response->failed() ? $response->status() : 502);
         }
 
@@ -363,7 +381,7 @@ class AuthorityController extends Controller
         ]);
     }
 
-    public function authorizeNaan(\Illuminate\Http\Request $request, Authority $authority, NaanAuthorization $authorization)
+    public function authorizeNaan(Request $request, Authority $authority, NaanAuthorization $authorization)
     {
         $data = $request->validate(['naan' => 'required|string|max:50|exists:naans,naan']);
         $naan = Naan::where('naan', $data['naan'])->firstOrFail();

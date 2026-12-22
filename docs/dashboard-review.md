@@ -119,6 +119,43 @@ Review any pre-existing demonstration accounts before allowing access.
    Older Dashboard releases lack these route checks. Restrict access before
    rolling back.
 
+## Authority confirmations
+
+Registration, deactivation and public key replacement send one write to Admin
+per submission. The Dashboard does not follow redirects or replay writes.
+A lost reply, server error or unusable success response can trigger one
+read of the requested UUID. A matching read confirms the current state.
+It cannot identify which request produced that state.
+
+| Operation | Direct evidence | Evidence after an uncertain reply |
+| --- | --- | --- |
+| Register | HTTP 200, requested UUID, a 20-byte hexadecimal wallet address with `0x` prefix and a boolean `active` | Read the same fields from the authority registry. Preserve the reported active or inactive state. Only save a valid balance. |
+| Deactivate | HTTP 200, `status=success` and a 32-byte hexadecimal transaction hash | Confirm the same authority is inactive. This includes an already inactive authority for which Admin returns a null hash. |
+| Replace client key | Same receipt requirements as deactivation | Confirm the active UUID and exact normalized Ed25519 public key. If Admin supplies a fingerprint, it must match the key. |
+
+The hash may have a `0x` prefix. A direct receipt relies on Admin API.
+The Dashboard does not query Besu separately. A proposed key for a pending
+authority remains local until registration. Registration alone does not
+confirm which key is currently active.
+
+Admin reports several different conflicts with HTTP 409.
+
+- `AUTHORITY_ALREADY_EXISTS` on registration prompts a registry read.
+- `ADMIN_WALLET_BUSY` prompts the operator to wait.
+- `AUTHORITY_HAS_ASSOCIATED_PIDS` on deactivation prompts the operator to
+  transfer the remaining PIDs.
+
+Other 4xx responses leave the local state unchanged. To offer deactivation,
+the detail page requires an ownership summary from the blockchain for this
+authority, with a zero PID count and a matching eligibility flag. Admin
+independently checks ownership when processing the request.
+
+An unconfirmed change leaves the previous local values intact. A newly
+created local authority remains pending. If the registry confirms the change
+but the local write fails, check the registry and the local database before
+repairing the local record. Do not send the blockchain operation again.
+These checks require no database migration or changes to roles.
+
 ## NAAN authorization and worker monitoring
 
 Both NAAN forms check the current authority in Admin API before submitting
@@ -348,3 +385,16 @@ MySQL 8.0 run passed nine cases with 122 assertions using per-test transactions.
 The cases covered menu and monitoring link visibility, both removed endpoints,
 preservation of a historical sample for each profile and absence of the disk
 capture from Artisan and the Laravel schedule.
+
+### Authority lifecycle checks
+
+Run `php vendor/bin/phpunit --filter 'AuthorityLifecycleTest|AuthorityClientKeyTest'`
+in the [isolated testing environment](development.md#tests). The tests use
+SQLite and simulated Admin requests. They cover successful writes, lost replies,
+duplicate registration, conflicting UUIDs, malformed receipts, mismatched keys,
+unavailable reads, ownership checks and a local SQL failure after confirmation.
+The lost-reply test checks the method and URL of each call for all three writes.
+
+The isolated PHP 8.3.32 run passed 20 authority tests with 132 assertions.
+The full suite passed 141 tests with 2,043 assertions, all 10 Node tests and
+the two-process cache check. This run used no live blockchain or MySQL server.

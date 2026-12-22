@@ -192,12 +192,12 @@ with registration. If registration cannot be confirmed, the authority remains
 pending locally and its key is retained for a manual retry. Registration uses
 POST with CSRF protection.
 
-The authority detail page has a separate **Minter access** card. The current key
-and fingerprint are read from Admin/blockchain; an unavailable lookup is shown
-as unavailable, not as an absent key. Registered authorities can register or
-replace a key there. Contact edits cannot replace keys. A local copy is changed
-only after Admin confirms the replacement transaction. For pending authorities,
-the card can update the key to submit during registration.
+The **Minter access** card reads the current key and fingerprint from Admin.
+An unavailable lookup and an explicitly missing key have separate states.
+Contact edits cannot replace keys. Pending authorities store the proposed key
+locally for registration. For a registered authority, the Dashboard updates
+its local copy after a valid Admin receipt or a registry read confirming the
+requested key on the active authority.
 
 Apply migration `2026_10_10_000001_add_client_public_key_to_authorities` before
 using this interface. Admin must provide GET/PUT
@@ -249,8 +249,12 @@ do not repeat its registration call. The key persists across restarts; historica
 rows have a null key. Separate New authority forms remain separate operations.
 Apply migration `2026_10_11_000001_add_creation_request_key_to_authorities`.
 The submit button disables while waiting and resets on browser Back navigation.
-If the original attempt stops after creating the local row, use the existing
-authority's registration action rather than submitting a new creation request.
+If registration is uncertain, check the UUID in Admin before using **Complete
+registration** on the existing authority. Avoid creating a second authority.
+A busy Admin wallet requires waiting. A confirmed change followed by a local
+database failure requires checking the registry before any further action.
+Do not resend the operation to repair a local record. See
+[authority confirmations](docs/dashboard-review.md#authority-confirmations).
 
 ## Authority ownership and retirement
 
