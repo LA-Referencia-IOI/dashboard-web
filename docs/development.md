@@ -82,7 +82,7 @@ php artisan config:clear
 php artisan test
 ```
 
-Run the shared Dashboard script, ARK and worker view tests with Node 18 or later.
+Run the shared Dashboard script, ARK, PID transfer and worker view tests with Node 18 or later.
 The PHP integration check
 uses two local CLI processes, a temporary file cache and a simulated 12-second
 Minter request. It requires the uncached testing configuration above.
@@ -147,6 +147,27 @@ second waiting for that primary key. Admin API is simulated with an existing
 permission. Each case checks both HTTP results, the registry fields and
 the authority link. Expect six InnoDB waits and a final `PASS` line.
 Discard the disposable database after the run.
+
+### PID transfer interruption on MySQL
+
+Run [the standalone recovery test](../tests/Integration/pid-recovery.php) in
+an uncached testing checkout with PHP CLI, PDO MySQL and `proc_open`. Use a
+fresh disposable MySQL 8 instance on loopback with an empty database named
+`dashboard_pids_test`. Supply the local `DB_PORT`, `DB_USERNAME` and
+`DB_PASSWORD`. Leave `DATABASE_URL` and `DB_SOCKET` unset.
+
+```bash
+export APP_ENV=testing APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=dashboard_pids_test
+export CACHE_DRIVER=array SESSION_DRIVER=array QUEUE_CONNECTION=sync
+php tests/Integration/pid-recovery.php
+```
+
+The test runs migrations, simulates Admin in two local test tables and kills
+its own child PHP process after a simulated owner change. It advances the
+application test clock past the interrupted claim and checks the exact
+sequence of calls and receipts. Expect a final PASS line with four calls,
+three changes and three receipts. Discard the lab database afterwards.
 
 ## Deliver a change
 

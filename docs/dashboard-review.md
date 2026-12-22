@@ -47,6 +47,7 @@ Menu visibility follows the gates enforced independently on the routes.
 | Create and edit institutions under existing authorities and maintain local NAANs | Yes | Yes | No |
 | Create, edit, register or deactivate authorities, change client keys and authorize NAANs on chain | Yes | No | No |
 | Manage users and roles, delete institutions and unlinked local NAANs | Yes | No | No |
+| Manage PID ownership and resume own batches | Yes | No | No |
 | Authority funding and Master Wallet | Yes | No | No |
 
 Every Dashboard route requires a session and one explicit gate. The same
@@ -155,6 +156,38 @@ created local authority remains pending. If the registry confirms the change
 but the local write fails, check the registry and the local database before
 repairing the local record. Do not send the blockchain operation again.
 These checks require no database migration or changes to roles.
+
+## PID transfer recovery
+
+Previously a single HTTP request could submit 50 transfers. A timeout could
+lose the result list, and a retry could include confirmed items or a changed
+destination. The Dashboard now requires the `pid_transfer_batches` migration.
+MySQL stores the administrator, source, destination, reason, ordered PIDs,
+confirmed outcomes and current warning. Closing releases the open slot and
+retains these records. Keep administrative reasons free of credentials.
+
+A GET only displays the saved batch. It skips the chain inventory scan because
+transferred PIDs may already have left the source page. Each step consumes a
+single-use token in a conditional UPDATE before calling Admin. SQL transactions
+never span the HTTP call. A second conditional UPDATE saves the outcome and
+rejects stale replies. The number of confirmed outcomes selects the next PID.
+An interrupted claim becomes available after 210 seconds, allowing for the
+180-second upstream timeout. Recovery always requires operator action.
+
+- **Transferred** requires HTTP 200, complete status, the requested PID,
+  both authority IDs, a false already-at-destination flag and a 32-byte
+  transaction hash in hexadecimal.
+- **Already at destination** requires the same PID, complete status, HTTP 200,
+  a true flag and a null transaction hash. Admin can omit the authority IDs
+  in this response. Any returned ID must match.
+- **Unconfirmed** stops the batch. Resolve the cause and check the chain
+  before resuming. Admin checks current ownership on an identical retry.
+  A pending transaction may still settle. This check cannot prove which
+  request changed ownership or guarantee exactly-once transaction submission.
+
+The claim protects one administrator's batch. Coordinate use of the shared
+Admin wallet across accounts and installations. No background process runs
+the batch. Dashboard does not query Minter queues or modify reservations.
 
 ## NAAN authorization and worker monitoring
 
@@ -323,7 +356,7 @@ form fields were present. The browser intercepted submission locally.
 
 Local tests used PHP 8.3, the locked Laravel version, disposable SQLite
 databases and simulated upstream responses. A loopback HTTP run used cookies,
-CSRF and a stripped gateway prefix. The role tests check all 50 route gates and
+CSRF and a stripped gateway prefix. The role tests check all 52 route gates and
 14 page responses for each current profile and legacy ID 1, including HTTP
 403 responses. Direct requests cover authority registration, funding, NAAN
 authorization, user management and ownership. Tests require HTTP 404 for the
@@ -451,3 +484,25 @@ HTTP 409 means the original row disappeared or changed number before the
 Dashboard could attach it. Admin API reported an existing permission through
 a test double. The test covers local MySQL consistency. It makes no claim
 about concurrent blockchain submissions or changes to remote permissions.
+
+### PID transfer interruption and resumption
+
+The [MySQL recovery test](development.md#pid-transfer-interruption-on-mysql)
+passed with PHP 8.3.32 and disposable MySQL 8.0.46. PHP process A saved the
+first receipt. Process B obtained the next claim and recorded the simulated
+owner change for PID B. A competing claim returned 409. The test killed
+process B before saving its receipt and advanced the test clock by 211 seconds.
+
+| PID | Admin calls | Simulated owner changes | Saved outcome |
+| --- | ---: | ---: | --- |
+| A | 1 | 1 | Transferred |
+| B | 2 | 1 | Already at destination |
+| C | 1 | 1 | Transferred |
+
+The [feature suite](../tests/Feature/PidTransferTest.php) passed seven tests
+with 312 assertions, including logout, an interrupted request, a late reply,
+an immutable destination, invalid receipts and a 50-PID batch reopened at
+the midpoint. The full local run passed 152 PHPUnit tests with 2,443
+assertions, 13 Node tests and the two-process worker cache check. Node used
+a simulated DOM. Admin API and chain effects were simulated throughout.
+No deployed service was contacted.

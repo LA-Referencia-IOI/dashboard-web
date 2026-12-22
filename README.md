@@ -264,6 +264,31 @@ Do not resend the operation to repair a local record. See
 
 ## Authority ownership and retirement
 
-Authority detail includes **PID ownership & retirement** and the current blockchain ownership count. **Manage PID ownership** opens a paginated on-chain inventory with sequential transfers to an active NAAN-authorized authority. Local Minter queues are not checked or modified by Admin. Partial batches keep confirmed transfers; retrying the same desired destination reconciles current owner state rather than a persisted request ID.
+Apply the Dashboard migration `2026_12_22_000001_create_pid_transfer_batches_table`
+through the deployer before using this version. No Minter migration is required.
 
-**Deactivate authority** is available when no currently owned on-chain PIDs remain. Stop the authority’s assigned Minter activity and settle in-flight chain submissions first. Local historical records/reservations are not inventoried. Retirement retains the Dashboard row/history. The shared-PostgreSQL dependency and request-ID resume action have been removed. See deployer `docs/pid-ownership-transfer-design.md` for protocol and operational limitations.
+1. As an Administrator, open **Authorities → PID ownership & retirement →
+   Manage PID ownership**. Select up to 50 published PIDs on the current page.
+2. Select a destination or enter an external authority UUID. Give the
+   administrative reason. **Review transfer** saves the selection in MySQL.
+   Verify the destination UUID before choosing **Start transfer**.
+3. The browser requests one PID at a time. Admin checks the destination's
+   active status, NAAN authorization and current owner on chain. The first
+   unconfirmed response stops the sequence. A request already sent can finish
+   after the page closes.
+4. Sign in with the same administrator account and reopen the same source.
+   Refresh if a request is still in progress. After a process interruption,
+   the wait lasts up to 210 seconds. Check ownership and any pending transaction
+   before choosing **Resume transfer**. Confirmed rows are skipped.
+   **Already at destination** needs no new transaction.
+5. **Close batch and return to inventory** keeps stored receipts. Closing
+   an unfinished batch requires confirmation and ends the option to resume it.
+   It cannot cancel or reverse any submitted transaction.
+
+Only one batch can be open per administrator and source. Coordinate other
+administrators using the same wallet. See [recovery limits](docs/dashboard-review.md#pid-transfer-recovery).
+
+**Deactivate authority** is available when the blockchain reports zero owned
+PIDs. Stop the assigned Minter activity and settle in-flight chain submissions
+first. Admin leaves local reservations and queues untouched. Retirement
+preserves the Dashboard authority record.

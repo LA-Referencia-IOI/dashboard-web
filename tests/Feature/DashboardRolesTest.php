@@ -90,7 +90,7 @@ class DashboardRolesTest extends TestCase
             $this->assertSame($allowed, $user->can(substr(reset($gates), 4)), $name);
             $count++;
         }
-        $this->assertSame(50, $count);
+        $this->assertSame(52, $count);
     }
 
     /** @dataProvider profiles */

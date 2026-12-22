@@ -45,7 +45,11 @@ class AdminAuthorityApi
         if (!$response || !$response->ok() || $response->json('status') !== 'success') {
             return null;
         }
-        $hash = $response->json('transaction_hash');
+        return self::transactionHash($response->json('transaction_hash'));
+    }
+
+    private static function transactionHash($hash): ?string
+    {
         return is_string($hash) && preg_match('/\A(?:0x)?[a-f0-9]{64}\z/i', $hash) ? $hash : null;
     }
 
@@ -241,9 +245,31 @@ class AdminAuthorityApi
         return $response->json();
     }
 
-    public function pids(string $uuid, int $page = 1)
+    public function pids(string $uuid, int $page): ?array
     {
-        return Http::acceptJson()->timeout(180)->get($this->url('authority/' . rawurlencode($uuid) . '/pids'), ['page' => $page]);
+        $response = Http::acceptJson()->withoutRedirecting()->timeout(180)->get(
+            $this->url('authority/' . rawurlencode($uuid) . '/pids'), ['page' => $page]
+        );
+        $data = $response->json();
+        $count = $data['on_chain_count'] ?? null;
+        $size = $data['page_size'] ?? null;
+        if (!$response->ok() || ($data['authority_id'] ?? null) !== $uuid || ($data['source'] ?? null) !== 'blockchain'
+            || ($data['page'] ?? null) !== $page || !is_int($size) || $size < 1 || $size > 50
+            || !is_int($count) || $count < 0 || !is_array($response->object()->records ?? null)
+            || count($data['records']) !== min($size, max(0, $count - ($page - 1) * $size))) {
+            return null;
+        }
+
+        $seen = [];
+        foreach ($data['records'] as $record) {
+            $ark = $record['ark'] ?? null;
+            if (!is_string($ark) || !preg_match('/\Aark:[^\/\s]+\/\S+\z/u', $ark)
+                || isset($seen[$ark]) || !is_bool($record['transferable'] ?? null)) {
+                return null;
+            }
+            $seen[$ark] = true;
+        }
+        return $data;
     }
 
     public function deactivate(string $uuid): ?Response
@@ -264,8 +290,43 @@ class AdminAuthorityApi
         return $current && $current['status'] === 'disabled';
     }
 
-    public function transferOwner(array $payload)
+    /** Admin checks the current owner before writing, including on an explicit retry. */
+    public function transferOwner(array $payload): array
     {
-        return Http::acceptJson()->timeout(180)->post($this->url('arks/transfer-owner'), $payload);
+        $response = $this->submit(fn ($http) => $http->post($this->url('arks/transfer-owner'), $payload));
+        $messages = [
+            'ADMIN_WALLET_BUSY' => 'The Admin wallet is busy. Wait until it is available.',
+            'DESTINATION_INACTIVE_OR_UNAUTHORIZED' => 'Check destination activation and NAAN authorization.',
+            'CHAIN_OWNER_CHANGED' => 'The source no longer owns this PID. Review its current owner.',
+            'CHAIN_OWNER_CHANGED_AFTER_TRANSFER' => 'Ownership changed after submission. Check the chain.',
+        ];
+        $unknown = [
+            'status' => 'unconfirmed',
+            'message' => $messages[self::conflict($response)] ?? 'Check ownership and any pending transaction before resuming.',
+        ];
+        if (!$response || !$response->ok() || $response->json('status') !== 'complete'
+            || $response->json('ark') !== $payload['ark']) {
+            return $unknown;
+        }
+
+        // An existing owner has no new receipt. Admin omits both UUIDs in this case.
+        $data = $response->json();
+        $already = $data['already_at_destination'] ?? null;
+        foreach (['source_authority_id', 'target_authority_id'] as $field) {
+            if ($already === true && !array_key_exists($field, $data)) {
+                continue;
+            }
+            if (($data[$field] ?? null) !== $payload[$field]) {
+                return $unknown;
+            }
+        }
+        if ($already === true && array_key_exists('transaction_hash', $data) && $data['transaction_hash'] === null) {
+            return ['status' => 'already_at_destination'];
+        }
+        $hash = self::transactionHash($data['transaction_hash'] ?? null);
+        if ($already === false && $hash !== null) {
+            return ['status' => 'transferred', 'transaction_hash' => $hash];
+        }
+        return $unknown;
     }
 }

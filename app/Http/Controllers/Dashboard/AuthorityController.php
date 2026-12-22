@@ -214,59 +214,6 @@ class AuthorityController extends Controller
         return back()->with(['message' => 'Authority is inactive. Its record and history have been retained.', 'code' => 'success']);
     }
 
-    public function pids(Request $request, Authority $authority)
-    {
-        $page = max(1, (int) $request->query('page', 1));
-        $ownership = null;
-        try {
-            $response = app(AdminAuthorityApi::class)->pids($authority->id, $page);
-            if ($response->successful()) { $ownership = $response->json(); }
-        } catch (\Throwable $error) {}
-        $targets = Authority::where('id', '!=', $authority->id)->where('status', 'active')->orderBy('name')->get();
-        return view($this->viewPath . 'pids', compact('authority', 'ownership', 'targets', 'page'));
-    }
-
-    public function transferPids(Request $request, Authority $authority)
-    {
-        $data = $request->validate([
-            'target_authority_id' => ['nullable', 'uuid', 'required_without:external_target_authority_id'],
-            'external_target_authority_id' => ['nullable', 'uuid', 'required_without:target_authority_id'],
-            'arks' => ['required', 'array', 'min:1', 'max:50'],
-            'arks.*' => ['required', 'string', 'max:255', 'distinct'],
-            'reason' => ['required', 'string', 'max:2000'],
-        ]);
-        if (!empty($data['target_authority_id']) && !empty($data['external_target_authority_id']) && $data['target_authority_id'] !== $data['external_target_authority_id']) {
-            throw ValidationException::withMessages(['external_target_authority_id' => 'Choose one destination: a listed authority or an external UUID.']);
-        }
-        $data['target_authority_id'] = $data['target_authority_id'] ?? $data['external_target_authority_id'];
-        unset($data['external_target_authority_id']);
-        if ($data['target_authority_id'] === $authority->id) {
-            throw ValidationException::withMessages(['target_authority_id' => 'Choose a different authority.']);
-        }
-        $results = [];
-        $complete = true;
-        foreach ($data['arks'] as $ark) {
-            try {
-                $response = app(AdminAuthorityApi::class)->transferOwner([
-                    'ark' => $ark, 'source_authority_id' => $authority->id,
-                    'target_authority_id' => $data['target_authority_id'], 'reason' => $data['reason'],
-                ]);
-                $ok = $response->successful() && $response->json('status') === 'complete';
-                $results[] = ['ark' => $ark, 'status' => $ok ? 'complete' : 'not confirmed', 'transaction_hash' => $response->json('transaction_hash')];
-                if (!$ok) { $complete = false; break; }
-            } catch (\Throwable $error) {
-                $results[] = ['ark' => $ark, 'status' => 'not confirmed', 'transaction_hash' => null];
-                $complete = false;
-                break;
-            }
-        }
-        $redirect = redirect()->route('authorities.pids', $authority->id)->with([
-            'message' => $complete ? 'Selected PIDs transferred on blockchain. Minter databases were not modified.' : 'Transfer stopped at the first unconfirmed PID. Completed transfers remain applied. Check ownership and retry the same destination to reconcile the remaining operation.',
-            'code' => $complete ? 'success' : 'warning', 'transfer_results' => $results,
-        ]);
-        return $complete ? $redirect : $redirect->withInput($data);
-    }
-
     public function registerAuthority(Authority $authority, AdminAuthorityApi $api)
     {
         return redirect()->back()->with($this->registerOnChain($authority, $api));
