@@ -107,6 +107,20 @@ Open **Operations → Workers** for worker status. For service checks, open
   `PROMETHEUS_URL` and `BLOCK_EXPLORER_URL`. Missing URLs appear as disabled
   "Not configured" buttons.
 
+Read the **Status** and **Diagnostic** columns together. A service can answer
+HTTP 200 while reporting a failed dependency. **Degraded** means Minter or
+Resolver reported limited availability. **Error** covers HTTP failures,
+invalid responses and failed checks such as a JSON-RPC error or an unavailable
+Minter database. **Unreachable** means the connection failed or timed out.
+**Not configured** means no probe was sent. **Unavailable** means the browser
+could not obtain a result from the Dashboard.
+
+Administrators and Operators see dependency diagnostics. Viewers see a
+summary. A cached Store result is labeled. Refresh repeats the same checks
+without forcing a Store cache refresh. One reported block height cannot prove
+block production. Peer identities cannot prove that a particular CID is
+replicated. See [the eight checks](docs/dashboard-review.md#liveness-diagnostics).
+
 Liveness is read-only for every profile. Change the managed service URLs
 through the inventory and dark-deployer. The Dashboard does not edit `.env`.
 

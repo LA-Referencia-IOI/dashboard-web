@@ -328,6 +328,30 @@ Keep shared Laravel scheduler jobs for other commands. No database migration
 is required. The original migration and the `server_resource_histories` table
 remain in place. The Dashboard no longer reads or writes those rows.
 
+## Liveness diagnostics
+
+The eight probes remain read-only. Only HTTP 200 with a valid body can
+produce Online. A 503 may still explain which dependency failed. The
+Dashboard reports known fields and numeric JSON-RPC error codes. It omits
+SQL messages, transport exception text and arbitrary upstream details.
+
+| Probe | Evidence and limits |
+| --- | --- |
+| Besu block number | JSON-RPC 2.0, matching ID, hexadecimal result and no error. Height zero is valid. |
+| Besu liveness | Besu [reports UP or DOWN](https://github.com/besu-eth/besu/blob/26.6.1/ethereum/api/src/main/java/org/hyperledger/besu/ethereum/api/jsonrpc/health/HealthService.java). UP alone cannot establish synchronization. |
+| Admin API | Connected blockchain with a nonnegative block height and integer chain ID. |
+| Minter | Check RPC, database and metadata storage independently. A database failure takes precedence even if storage later changes the overall status to degraded. |
+| Resolver | Check chain access and metadata storage. A failed storage dependency can leave redirects available. |
+| Store | Check backend health, duplicate Kubo identities and the reported peer minimum when present. Label cached responses. |
+| Kubo | Require a nonempty ID. This is an identity check only. |
+| Cluster | Require both Cluster and nested Kubo identities without reported errors. This does not inspect the pin queue or verify content. |
+
+The JSON status values remain online, warning, error and offline. A warning
+with no HTTP code means the URL is missing. A warning with HTTP 200 means
+a service reported degradation. A failed browser refresh clears previous
+values and offers another refresh. Only Administrators and Operators see
+service URLs and detailed failure diagnostics.
+
 ## Operational diagnostics
 
 Service logs and backup operations belong to the deployer. The Dashboard
@@ -543,3 +567,19 @@ administrator cases passed again. The [funding test](development.md#concurrent-f
 counted simulated upstream calls independently of the ledger. The existing
 PID interruption test also passed. The full local run passed 159 PHPUnit
 tests with 2,543 assertions, 13 Node tests and the two-process cache check.
+
+### Liveness regression checks
+
+The [feature tests](../tests/Feature/LivenessTest.php) passed 28 cases with
+204 assertions. The [view tests](../tests/Integration/liveness.cjs) covered
+partial results, failed refreshes and successful retries with a simulated DOM.
+The full local suite passed 187 PHPUnit tests with 2,747 assertions, 15 Node
+tests and the two-process cache check.
+
+A loopback HTTP server supplied synthetic responses to the real PHP client.
+The server received exactly six GETs and two POSTs. The block request used
+`eth_blockNumber` and the other POST read Kubo identity. The same run showed
+a JSON-RPC error (-32603) alongside a live Besu process, a disconnected Admin
+API, failed Minter database and storage, degraded Resolver storage, Store
+HTTP 503 with zero visible peers out of one required, a responding Kubo and
+a Cluster unable to confirm its Kubo identity. No deployment was queried.

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Services\LivenessDiagnostic;
+use GuzzleHttp\Exception\ConnectException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -18,7 +21,7 @@ class LivenessController extends Controller
                 'url' => config('services.dark.rpc_url'),
                 'body' => ['jsonrpc' => '2.0', 'method' => 'eth_blockNumber', 'params' => [], 'id' => 1],
             ],
-            'LIVENESS' => ['name' => 'Liveness', 'url' => config('services.dark.liveness_url')],
+            'LIVENESS' => ['name' => 'Besu liveness', 'url' => config('services.dark.liveness_url')],
             'ADMIN_API_BASE_URL' => [
                 'name' => 'Admin API', 'url' => config('services.dark.admin_api_url'), 'path' => '/api/v1/admin/status',
             ],
@@ -77,62 +80,47 @@ class LivenessController extends Controller
     public function checkApis(Request $request)
     {
         $results = [];
-        foreach ($this->probes() as $envKey => $probe) {
-            $baseUrl = rtrim((string) $probe['url'], '/');
-            $url = $baseUrl . ($probe['path'] ?? '');
-
-            if (empty($baseUrl)) {
-                $results[] = [
-                    'env'     => $envKey,
-                    'url'     => 'Not configured',
-                    'status'  => 'warning',
-                    'code'    => '-',
-                    'message' => 'Service URL not configured',
-                    'time_ms' => 0,
-                ];
-                continue;
+        $canOperate = $request->user()->can('operate-dashboard');
+        foreach ($this->probes() as $key => $probe) {
+            $base = rtrim(trim((string) $probe['url']), '/');
+            $url = $base === '' ? '' : $base . ($probe['path'] ?? '');
+            $result = $this->check($key, $url, $probe['body'] ?? null);
+            if ($canOperate) {
+                $result['url'] = $url === '' ? 'Not configured' : $url;
+            } elseif ($url !== '' && $result['status'] !== 'online') {
+                $result['message'] = $result['status'] === 'warning' ? 'Service degraded' : 'Health check failed';
             }
-
-            try {
-                $start = microtime(true);
-
-                $client = Http::timeout(15)->withoutRedirecting();
-                $res = isset($probe['body'])
-                    ? $client->post($url, $probe['body'])
-                    : $client->get($url);
-
-                $elapsed = round((microtime(true) - $start) * 1000);
-
-                $results[] = [
-                    'env'     => $envKey,
-                    'url'     => $url,
-                    'status'  => $res->successful() ? 'online' : 'error',
-                    'code'    => $res->status(),
-                    'message' => $res->successful() ? 'OK' : substr($res->body(), 0, 120),
-                    'time_ms' => $elapsed,
-                ];
-            } catch (\Exception $e) {
-                $elapsed = round((microtime(true) - $start) * 1000);
-                $results[] = [
-                    'env'     => $envKey,
-                    'url'     => $url,
-                    'status'  => 'offline',
-                    'code'    => '-',
-                    'message' => substr($e->getMessage(), 0, 120),
-                    'time_ms' => $elapsed,
-                ];
-            }
+            $results[] = ['env' => $key] + $result;
         }
-
-        if (!$request->user()->can('operate-dashboard')) {
-            foreach ($results as $i => $result) {
-                unset($results[$i]['url']);
-                if (in_array($result['status'], ['offline', 'error'], true)) {
-                    $results[$i]['message'] = 'Health check failed';
-                }
-            }
-        }
-
         return response()->json($results);
+    }
+
+    private function check(string $key, string $url, ?array $body): array
+    {
+        if ($url === '') {
+            return ['status' => 'warning', 'code' => '-', 'message' => 'Service URL not configured', 'time_ms' => 0];
+        }
+
+        $start = microtime(true);
+        $code = '-';
+        try {
+            $client = Http::timeout(15)->withoutRedirecting();
+            $response = $body === null ? $client->get($url) : $client->post($url, $body);
+            $code = $response->status();
+            [$status, $message] = LivenessDiagnostic::evaluate($key, $response);
+        } catch (ConnectionException $error) {
+            $status = 'offline';
+            $cause = $error->getPrevious();
+            $errno = $cause instanceof ConnectException ? ($cause->getHandlerContext()['errno'] ?? null) : null;
+            $message = defined('CURLE_OPERATION_TIMEDOUT') && $errno === CURLE_OPERATION_TIMEDOUT
+                ? 'Request timed out' : 'Connection failed';
+        } catch (\Exception $error) {
+            $status = 'error';
+            $message = 'Could not complete the check';
+        }
+        return [
+            'status' => $status, 'code' => $code, 'message' => $message,
+            'time_ms' => round((microtime(true) - $start) * 1000),
+        ];
     }
 }

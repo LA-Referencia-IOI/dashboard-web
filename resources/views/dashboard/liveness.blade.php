@@ -8,7 +8,7 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
                 <div>
                     <h1 class="h3 mb-1">dARK Liveness</h1>
-                    <p class="text-muted mb-0">Read-only health checks for the dARK platform.</p>
+                    <p class="text-muted mb-0">Read-only checks of the configured endpoints. HTTP 200 can still indicate a degraded service.</p>
                 </div>
             </div>
         </div>
@@ -54,37 +54,37 @@
                         <i class="fas fa-sync-alt"></i> Refresh Status
                     </button>
                 </div>
-                <div class="card-body p-0">
+                <div class="card-body p-0 table-responsive">
                     <table class="table table-striped table-hover mb-0">
                         <thead class="thead-dark">
                             <tr>
                                 <th style="width: 5%">#</th>
                                 <th style="width: 15%">Service</th>
-                                <th style="width: 15%">ENV Variable</th>
+                                <th style="width: 15%">Setting</th>
                                 @can('operate-dashboard')
                                     <th style="width: 30%">URL</th>
                                 @endcan
                                 <th style="width: 10%">Status</th>
                                 <th style="width: 8%">HTTP</th>
                                 <th style="width: 8%">Latency</th>
-                                <th style="width: 9%">Message</th>
+                                <th style="width: 9%">Diagnostic</th>
                             </tr>
                         </thead>
                         <tbody id="apiTableBody">
                             @foreach($apis as $env => $api)
-                            <tr id="row-{{ $env }}">
+                            <tr data-probe="{{ $env }}">
                                 <td>{{ $loop->iteration }}</td>
                                 <td><strong>{{ $api['name'] }}</strong></td>
                                 <td><code>{{ $env }}</code></td>
                                 @can('operate-dashboard')
                                     <td><small>{{ $api['url'] ?? 'Not configured' }}</small></td>
                                 @endcan
-                                <td id="status-{{ $env }}">
+                                <td data-field="status">
                                     <span class="badge badge-secondary"><i class="fas fa-question-circle"></i> Pending</span>
                                 </td>
-                                <td id="code-{{ $env }}">-</td>
-                                <td id="time-{{ $env }}">-</td>
-                                <td id="msg-{{ $env }}">-</td>
+                                <td data-field="code">-</td>
+                                <td data-field="time">-</td>
+                                <td data-field="message">-</td>
                             </tr>
                             @endforeach
                         </tbody>
@@ -95,59 +95,61 @@
     </div>
 @stop
 
-@section('plugins.Sweetalert2', true)
-
 @section('js')
-<script>
-    function checkAll() {
-        var btn = $('#checkAllBtn');
-        btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Checking...');
+<script type="module">
+const refresh = document.getElementById('checkAllBtn');
+const rows = Array.from(document.querySelectorAll('#apiTableBody [data-probe]'));
+const badges = {
+    online: ['success', 'Online'],
+    warning: ['warning', 'Degraded'],
+    missing: ['secondary', 'Not configured'],
+    error: ['danger', 'Error'],
+    offline: ['danger', 'Unreachable'],
+    checking: ['info', 'Checking…'],
+    unknown: ['secondary', 'Unavailable']
+};
 
-        // Reset all rows to "Checking..."
-        @foreach($apis as $env => $api)
-            $('#status-{{ $env }}').html('<span class="badge badge-info"><i class="fas fa-spinner fa-spin"></i> Checking</span>');
-            $('#code-{{ $env }}').text('-');
-            $('#time-{{ $env }}').text('-');
-            $('#msg-{{ $env }}').text('-');
-        @endforeach
+function render(row, state, message, code = '-', time = '-') {
+    const badge = row.querySelector('[data-field="status"] span');
+    const [color, label] = badges[state];
+    badge.className = 'badge badge-' + color;
+    badge.textContent = label;
+    row.querySelector('[data-field="code"]').textContent = code;
+    row.querySelector('[data-field="time"]').textContent = time;
+    row.querySelector('[data-field="message"]').textContent = message;
+}
 
-        $.ajax({
-            url: '{{ route("tests.check_apis") }}',
-            type: 'POST',
-            data: { _token: '{{ csrf_token() }}' },
-            success: function(results) {
-                results.forEach(function(r) {
-                    var statusBadge = '';
-                    if (r.status === 'online') {
-                        statusBadge = '<span class="badge badge-success"><i class="fas fa-check-circle"></i> Online</span>';
-                    } else if (r.status === 'warning') {
-                        statusBadge = '<span class="badge badge-warning"><i class="fas fa-exclamation-triangle"></i> Warning</span>';
-                    } else if (r.status === 'error') {
-                        statusBadge = '<span class="badge badge-danger"><i class="fas fa-times-circle"></i> Error</span>';
-                    } else {
-                        statusBadge = '<span class="badge badge-danger"><i class="fas fa-power-off"></i> Offline</span>';
-                    }
-
-                    $('#status-' + r.env).html(statusBadge);
-                    $('#code-' + r.env).text(r.code);
-                    $('#time-' + r.env).text(r.time_ms > 0 ? r.time_ms + ' ms' : '-');
-                    $('#msg-' + r.env).text(r.message);
-                });
-
-                btn.prop('disabled', false).html('<i class="fas fa-sync-alt"></i> Refresh Status');
-            },
-            error: function(xhr, status, error) {
-                Swal.fire('Error', 'Failed to check APIs: ' + error, 'error');
-                btn.prop('disabled', false).html('<i class="fas fa-sync-alt"></i> Refresh Status');
-            }
+async function checkAll() {
+    if (refresh.disabled) return;
+    refresh.disabled = true;
+    rows.forEach(row => render(row, 'checking', ''));
+    try {
+        const response = await fetch(@json(route('tests.check_apis')), {
+            method: 'POST', redirect: 'error',
+            headers: {'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token())}
         });
+        if (!response.ok) throw new Error();
+        const results = await response.json();
+        if (!Array.isArray(results)) throw new Error();
+        for (const row of rows) {
+            const result = results.find(item => item?.env === row.dataset.probe);
+            if (!result || !['online', 'warning', 'error', 'offline'].includes(result.status)) {
+                render(row, 'unknown', 'No result for this check.');
+                continue;
+            }
+            const missing = result.status === 'warning' && result.code === '-';
+            render(row, missing ? 'missing' : result.status, result.message, result.code,
+                missing ? '-' : result.time_ms + ' ms');
+        }
+    } catch {
+        // A failed Dashboard request says nothing about the remote processes.
+        rows.forEach(row => render(row, 'unknown', 'Could not load checks. Refresh the page to try again.'));
+    } finally {
+        refresh.disabled = false;
     }
+}
 
-    $('#checkAllBtn').click(checkAll);
-
-    // Auto-check on page load
-    $(document).ready(function() {
-        checkAll();
-    });
+refresh.addEventListener('click', checkAll);
+checkAll();
 </script>
 @stop
