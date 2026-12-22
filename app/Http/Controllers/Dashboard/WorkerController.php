@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Services\WorkerStatusCache;
 use App\Services\WorkerSummary;
+use App\Services\WorkerStatusValidator;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -131,24 +132,6 @@ class WorkerController extends Controller
                 && ($page->page > $page->total_pages) === empty($data->items);
         }
 
-        if (!in_array($data->overall ?? null, ['ok', 'degraded', 'down'], true)
-            || !is_object($data->workers ?? null) || !(array) $data->workers) {
-            return false;
-        }
-        $workload = $detail === 'workload' || $detail === 'full';
-        foreach ($data->workers as $name => $worker) {
-            if (!is_bool($worker->alive ?? null) || !is_string($worker->process_state ?? null)
-                || ($workload && !is_int($data->workload->{$name}->failed ?? null))) {
-                return false;
-            }
-        }
-        if ($workload && (!is_int($data->errors->total ?? null) || $data->errors->total < 0)) {
-            return false;
-        }
-        if ($detail === 'infrastructure' || $detail === 'full') {
-            return is_bool($data->infrastructure->rpc->available ?? null)
-                && is_bool($data->infrastructure->storage->available ?? null);
-        }
-        return true;
+        return WorkerStatusValidator::valid($data, $detail);
     }
 }

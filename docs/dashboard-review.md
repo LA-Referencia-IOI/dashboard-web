@@ -258,6 +258,29 @@ only the aggregate from the current Minter snapshot. A cache miss, expired
 entry or failed refresh leaves the total unknown. Reading it never renews
 the entry or exposes the stored diagnostics.
 
+Before caching, `WorkerStatusValidator` requires metadata, replication and
+chain in full status, including disabled workers. Partial status calls may
+report a subset. Process state must agree with the heartbeat and enabled
+flags. Full health follows Minter's enabled processes and stall signals.
+A disabled worker does not count as down. A partial response may omit
+the reason for degraded health.
+
+Workload requires nonnegative integer ready, waiting and failed counts.
+When present, stage counts and wait reasons must reconcile with their
+own grouped totals. Each error breakdown must sum to the global error
+count. Minter queries errors separately from workload, so these two
+observations can legitimately differ during minting. Reported replication
+thresholds must satisfy 1 <= publication <= durability. The policy flag
+remains optional. Unavailable probes may omit numeric observations.
+
+Invalid status returns HTTP 502 without upstream diagnostics. A failed
+explicit refresh leaves Home without a cached total until a successful
+full request. Local tests cover missing workers, conflicting process
+states, malformed counters, disabled processes, inconsistent breakdowns,
+recovery after rejection and concurrent refreshes. PHP passed 226 tests
+with 3,287 assertions, Node passed 21 tests and two concurrent refreshes
+shared one simulated request.
+
 The status endpoint applies `operate-dashboard` after the lookup, including
 refreshes and cache hits. Operator and Administrator keep the full Minter
 JSON. Viewer receives only selected process, workload, infrastructure and

@@ -26,10 +26,11 @@ if (isset($argv[1])) {
     Http::fake(function () use ($dir) {
         file_put_contents($dir . '/requests', "GET\n", FILE_APPEND | LOCK_EX);
         sleep(12);
+        $names = ['metadata', 'replication', 'chain'];
         return Http::response([
             'overall' => 'ok',
-            'workers' => ['chain' => ['alive' => true, 'process_state' => 'RUNNING']],
-            'workload' => ['chain' => ['failed' => 0]],
+            'workers' => array_fill_keys($names, ['enabled' => true, 'alive' => true, 'process_state' => 'RUNNING']),
+            'workload' => array_fill_keys($names, ['ready_now' => 0, 'waiting' => 0, 'failed' => 0]),
             'errors' => ['total' => 0],
             'infrastructure' => ['rpc' => ['available' => true], 'storage' => ['available' => true]],
         ]);

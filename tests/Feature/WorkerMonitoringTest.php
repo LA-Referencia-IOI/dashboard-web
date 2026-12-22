@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\WorkerStatusCache;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -30,8 +31,16 @@ class WorkerMonitoringTest extends TestCase
     {
         return [
             'overall' => 'degraded',
-            'workers' => ['chain' => ['alive' => false, 'process_state' => 'DOWN']],
-            'workload' => ['chain' => ['failed' => $total, 'ready_now' => 1, 'waiting' => 2]],
+            'workers' => [
+                'metadata' => ['enabled' => true, 'alive' => true, 'process_state' => 'RUNNING'],
+                'replication' => ['enabled' => false, 'alive' => false, 'process_state' => 'DISABLED'],
+                'chain' => ['enabled' => true, 'alive' => false, 'process_state' => 'DOWN'],
+            ],
+            'workload' => [
+                'metadata' => ['failed' => 0, 'ready_now' => 0, 'waiting' => 0],
+                'replication' => ['failed' => 0, 'ready_now' => 0, 'waiting' => 0],
+                'chain' => ['failed' => $total, 'ready_now' => 1, 'waiting' => 2],
+            ],
             'errors' => ['total' => $total],
             'infrastructure' => ['rpc' => ['available' => false], 'storage' => ['available' => true]],
         ];
@@ -50,16 +59,16 @@ class WorkerMonitoringTest extends TestCase
         $data = $this->status(3);
         $data['workers']['chain']['last_error'] = 'internal chain diagnostic';
         $data['workers']['replication'] = [
-            'alive' => true, 'process_state' => 'SLEEPING', 'last_error' => 'internal exception',
+            'enabled' => true, 'alive' => true, 'process_state' => 'SLEEPING', 'last_error' => 'internal exception',
             'last_cycle_at' => '2026-03-05T12:15:00',
             'totals' => ['processed' => 17, 'trace' => 'internal exception'],
             'last_cycle' => ['observed' => 6, 'advanced' => 2, 'trace' => 'internal details'],
             'replication_metrics' => ['confirmed_cids' => 7, 'pending_cids' => 1, 'batch_latency_ms' => 0],
         ];
         $data['workload']['replication'] = [
-            'failed' => 0, 'arks_awaiting_durability' => 5,
+            'failed' => 0, 'ready_now' => 3, 'waiting' => 3, 'arks_awaiting_durability' => 5,
             'waiting_reasons' => ['replica_target' => 2, 'internal reason' => 1],
-            'by_stage' => ['replication' => ['ready_now' => 3, 'waiting' => 2, 'trace' => 'internal trace']],
+            'by_stage' => ['replication' => ['ready_now' => 3, 'waiting' => 3, 'failed' => 0, 'trace' => 'internal trace']],
         ];
         $data['configuration']['replication'] = [
             'pin_everywhere' => true, 'publish_after_replicas' => 2, 'target_replicas' => 4,
@@ -258,5 +267,84 @@ class WorkerMonitoringTest extends TestCase
         $this->getJson(self::FULL)->assertStatus(500);
         $this->getJson(self::ERRORS)->assertStatus(500);
         Http::assertSentCount(1);
+    }
+
+    public function test_reduced_status_is_allowed_only_for_partial_views(): void
+    {
+        $partial = $this->status();
+        unset($partial['workers']['chain'], $partial['workload']['chain']);
+        Http::fake(['*' => Http::response($partial)]);
+        foreach (['simple', 'infrastructure', 'workload'] as $detail) {
+            $this->getJson(self::API . '?detail=' . $detail)->assertOk();
+        }
+        $this->getJson(self::FULL)->assertStatus(502);
+        Http::assertSentCount(4);
+    }
+
+    public function test_disabled_workers_do_not_mask_an_outage_or_count_as_down(): void
+    {
+        $data = $this->status();
+        $data['workers']['metadata'] = $data['workers']['replication'];
+        $data['overall'] = 'down';
+        $sequence = Http::fakeSequence()->push($data);
+        $data['workers']['chain'] = $data['workers']['replication'];
+        $data['overall'] = 'ok';
+        $sequence->push($data);
+        $this->getJson(self::FULL)->assertOk()->assertJsonPath('overall', 'down');
+        $this->getJson(self::FULL . '&refresh=1')->assertOk()->assertJsonPath('overall', 'ok');
+    }
+
+    public function test_inconsistent_snapshots_never_reach_the_cache_or_home(): void
+    {
+        $sequence = Http::fakeSequence()->push($this->status(1));
+        $invalid = [
+            'workers.chain.alive' => true,
+            'workers.metadata.enabled' => false,
+            'workers.metadata.process_state' => 'unknown',
+            'overall' => 'ok',
+            'workload.chain' => null,
+            'workload.chain.failed' => -1,
+            'workload.chain.ready_now' => '1',
+            'workload.metadata.waiting' => null,
+            'workload.replication.by_stage.replication.ready_now' => 4,
+            'workload.replication.waiting_reasons.replica_target' => -1,
+            'workload.replication.maintenance_ready' => 6,
+            'workers.replication.replication_metrics.pending_cids' => -1,
+            'configuration.replication.target_replicas' => 1,
+            'configuration.replication.pin_everywhere' => 'true',
+            'errors.by_stage' => ['chain' => 2],
+            'errors.by_code' => ['unknown' => -1, 'other' => 4],
+            'infrastructure.storage.available_peers' => -1,
+            'infrastructure.rpc.available' => 1,
+            'backlog_age.count' => -1,
+        ];
+        foreach ($invalid as $path => $value) {
+            $body = $this->diagnostics();
+            data_set($body, $path, $value);
+            $sequence->push($body);
+        }
+        $sequence->push($this->status(2));
+        $this->getJson(self::FULL)->assertOk();
+        $refresh = '&refresh=1';
+        foreach ($invalid as $path => $value) {
+            $response = $this->getJson(self::FULL . $refresh);
+            $this->assertSame(502, $response->status(), $path);
+            $response->assertDontSee('internal');
+            $this->assertNull(WorkerStatusCache::permanentFailures());
+            $refresh = '';
+        }
+        $this->getJson(self::FULL)->assertOk()->assertJsonPath('errors.total', 2);
+        $this->getJson(self::FULL)->assertOk();
+        Http::assertSentCount(count($invalid) + 2);
+    }
+
+    public function test_independent_sql_reads_and_missing_optional_policy_are_valid(): void
+    {
+        $data = $this->diagnostics();
+        unset($data['configuration']['replication']['pin_everywhere']);
+        $data['errors'] = ['total' => 4, 'by_stage' => ['chain' => 4], 'by_code' => ['unknown' => 4]];
+        $data['infrastructure']['storage'] = ['available' => false, 'available_peers' => null];
+        Http::fake(['*' => Http::response($data)]);
+        $this->getJson(self::FULL)->assertOk()->assertJsonPath('errors.total', 4);
     }
 }
