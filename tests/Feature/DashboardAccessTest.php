@@ -283,8 +283,24 @@ class DashboardAccessTest extends TestCase
     {
         URL::forceRootUrl('http://gateway.test/admin');
         Http::fake();
-        $this->get('http://internal.test/documentation')->assertOk()->assertSeeText('dARK Documentation')
+        $guide = $this->get('http://internal.test/documentation')->assertOk()
+            ->assertSeeText('dARK Documentation')
+            ->assertSee('http://gateway.test/admin/login', false)
+            ->assertSeeText('?metadata=original')
+            ->assertSeeText('?metadata=oai_dc&view=source')
+            ->assertSeeText('Published ARKs')
+            ->assertSeeText('Check workers')
             ->assertSee('http://gateway.test/admin/frontEnd/images/ark-type.png', false);
+        $html = new \DOMDocument();
+        $html->loadHTML($guide->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($html);
+        $links = $xpath->query('//nav/a/@href');
+        $this->assertGreaterThan(0, $links->length);
+        foreach ($links as $link) {
+            $this->assertStringStartsWith('#', $link->value);
+            $id = substr($link->value, 1);
+            $this->assertSame(1, $xpath->query("//*[@id='$id']")->length, $id);
+        }
         $this->assertFileExists(public_path('frontEnd/images/ark-type.png'));
         $this->get('http://internal.test/login')->assertOk()->assertSee('http://gateway.test/admin/assets/js/dashboard.js', false)
             ->assertDontSee('bootstrap-datepicker')->assertDontSee('bootstrap-wysihtml5')

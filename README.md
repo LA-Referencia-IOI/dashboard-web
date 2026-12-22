@@ -3,10 +3,15 @@
 New platform developer: follow [developer onboarding](https://github.com/LA-Referencia-IOI/dark-deployer/blob/main/docs/developer-onboarding.md)
 for the complete local stack, signed requests and component iteration.
 
-Laravel 8 + AdminLTE administration application of the dARK platform. It manages
-authorities, NAANs and authority wallets. It tracks the
-metadata and replication workers and shows published ARKs on the home page. **dARK Liveness** reports service
-status and latency.
+The dARK Dashboard uses Laravel 8 and AdminLTE to manage authorities, NAANs
+and wallets. Home shows the on-chain ARK count. Published ARKs lists recent
+creation events. Workers reports on metadata, replication and chain processing.
+dARK Liveness checks service responses and latency.
+
+Open `/documentation` under the Dashboard base URL (for example,
+`/admin/documentation` behind a gateway) for the public guide to identifiers,
+metadata queries, publication and monitoring. No sign-in is required for the guide.
+The operational views require a Dashboard account.
 
 See [architecture and operational boundaries](docs/architecture.md) for local
 state, upstream calls, authentication and the scope of service checks.
@@ -116,8 +121,10 @@ up to five recent publication events. The owner, target and L1 CID come from the
 on-chain record. It can differ from the document at creation.
 
 All authenticated profiles have read access. The count and recent list come
-from Admin API. Resolver supplies the original document on demand. An empty
-recent list only describes the events returned by the latest query.
+from Admin API. Resolver supplies the original document on demand. The recent scan looks back up to
+100,000 blocks by default. An empty result can coexist with a nonzero count.
+An interrupted scan returns an unavailable result. Retry the read. Admin API
+caches successful reads for 30 seconds.
 
 ### Worker monitoring
 
@@ -134,6 +141,11 @@ when Home loads. The snapshot expires after 30 seconds. **Not checked**
 means no current total is available. Select **Check workers** to see the
 full status. Opening Home never triggers a full status request or extends
 the snapshot lifetime. Only Operator and Administrator can open **View failures**.
+
+A full snapshot must include metadata, replication and chain, even when a
+worker is disabled. A missing process or inconsistent counters can cause a
+502 response. A failed refresh clears the prior snapshot. Home then shows
+**Not checked** until the next successful full request.
 
 The replication card separates ARKs awaiting publication from published
 ARKs awaiting durability confirmation. **Due** includes eligible retries.

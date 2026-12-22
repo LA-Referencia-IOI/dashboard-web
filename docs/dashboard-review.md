@@ -810,3 +810,16 @@ the two-process cache check. The gateway test checks references on login,
 password reset, documentation and authenticated settings. All 15 local font
 files referenced by the retained CSS were present. External fonts were not
 fetched. No PHP dependency or deployment recipe changed.
+
+### Public documentation
+
+The public guide is a single English Blade view. It retains the ARK diagram
+and explains Resolver queries, creation events, current metadata and worker
+observations. The old placeholder sections and duplicate DSpace anchor were
+removed. The route and authentication rules are unchanged. Links to the
+removed template fragments no longer select a section.
+
+The gateway test loads the guide without authentication, checks the prefixed
+sign-in link and verifies a single destination for every navigation fragment.
+Blade compilation, 228 PHP tests (3,446 assertions), 21 Node tests and the
+two-process cache check passed locally. No live Resolver or Minter was queried.

@@ -33,8 +33,9 @@ all proxies, so network policy must restrict direct access to the application.
 | `app/Http/Controllers/Dashboard/PidTransferController.php` and `app/Models/PidTransferBatch.php` | Read on-chain PID inventory, save the selection and process one ownership change per step through Admin API |
 | `app/Http/Controllers/Dashboard/ArkController.php` | Published ARK counts and recent events from Admin API, original metadata from Resolver |
 | `app/Http/Controllers/Dashboard/MasterWalletController.php` | Read current balance through Admin API and page through local authority transfers |
-| `app/Http/Controllers/Dashboard/WorkerController.php` | Minter worker status and error views; full status is cached for 30 seconds |
-| `app/Services/WorkerStatusCache.php` | Share the cache key for each Minter URL and read only the permanent failure total for Home |
+| `app/Http/Controllers/Dashboard/WorkerController.php` | Request status and failure pages from Minter and apply role filtering after the lookup |
+| `app/Services/WorkerStatusCache.php` | Cache validated full responses for 30 seconds per Minter URL, coordinate concurrent refreshes and expose the permanent failure count to Home |
+| `app/Services/WorkerStatusValidator.php` | Check heartbeat, workload, infrastructure and failure page consistency before serving responses. Partial status calls may report a subset of workers. |
 | `app/Services/WorkerSummary.php` | Select the aggregate fields visible to Viewer after each status lookup, including shared cache hits |
 | `app/Http/Controllers/Dashboard/LivenessController.php` | Fixed read probes, role-based visibility and links to observability tools |
 | `app/Services/LivenessDiagnostic.php` | Validate service responses and share the block request, validation and height formatting with Home |
