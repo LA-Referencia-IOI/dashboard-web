@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\AuthorityRequest;
 use App\Models\Authority;
 use App\Models\Naan;
-use App\Models\WalletTransfer;
 use App\Services\AdminAuthorityApi;
 use App\Services\NaanAuthorization;
 use App\Support\Ed25519PublicKey;
@@ -268,63 +267,6 @@ class AuthorityController extends Controller
             'naans' => $naans,
             'balance' => $wallet === null ? 'Unavailable' : number_format($wallet['balance'], 4) . ' dark',
             'wallet_address' => $wallet['wallet_address'] ?? $authority->wallet_address,
-        ]);
-    }
-
-    public function fund(Request $request, Authority $authority, AdminAuthorityApi $api)
-    {
-        $reply = function (array $payload, int $status = 200) use ($request, $authority) {
-            if ($request->expectsJson()) {
-                return response()->json($payload, $status);
-            }
-            return redirect()->route('authorities.show', $authority->id)->with([
-                'message' => $payload['message'],
-                'code' => $payload['success'] ? 'success' : 'danger',
-            ]);
-        };
-        $request->validate([
-            'amount' => 'required|numeric|min:0.0001'
-        ]);
-
-        if (trim((string) config('services.dark.admin_api_url')) === '') {
-            return $reply(['success' => false, 'message' => 'Admin API not configured.'], 500);
-        }
-
-        $unconfirmed = [
-            'success' => false,
-            'message' => 'Transfer unconfirmed. Verify the transaction on chain before sending any more funds.',
-        ];
-        try {
-            $response = $api->fund($authority->id, (float) $request->amount);
-        } catch (\Exception $error) {
-            return $reply($unconfirmed, 503);
-        }
-
-        // Funding always produces a transaction. Other Admin operations may
-        // legitimately report success without a hash when already applied.
-        $hash = AdminAuthorityApi::confirmedHash($response);
-        if ($hash === null) {
-            return $reply($unconfirmed, $response->failed() ? $response->status() : 502);
-        }
-
-        try {
-            WalletTransfer::create([
-                'authority_id' => $authority->id,
-                'amount' => (float) $request->amount,
-                'tx_hash' => $hash,
-            ]);
-        } catch (QueryException $error) {
-            return $reply([
-                'success' => false,
-                'message' => "Transfer confirmed on chain but not recorded locally. Do not resend. Transaction $hash",
-                'tx_hash' => $hash,
-            ], 500);
-        }
-
-        return $reply([
-            'success' => true,
-            'message' => 'Successfully injected ' . $request->amount . ' dark.',
-            'tx_hash' => $hash,
         ]);
     }
 

@@ -65,6 +65,12 @@ warn before leaving with unsaved edits. My profile shares the personal fields
 and omits the role selector. Personal settings reject profile changes.
 Administrators assign roles through user management. Demotion and deletion
 lock the administrator rows inside a transaction to protect the last administrator.
+A second guard blocks removal of an administrator with any open, incomplete
+PID batch. Preparation locks the same account and rechecks the role before
+creating a batch. This covers a request authorized before a concurrent
+account change committed. Completed and explicitly closed batches release
+this restriction. Profile edits that retain Administrator remain available.
+No background job transfers ownership or closes existing batches.
 
 ### Personal settings
 
@@ -247,14 +253,26 @@ existing migrations and `AccountType` enum for fresh database setup.
 
 ## Wallet operations
 
-Only Administrators can fund authorities. The Dashboard submits one POST
-to Admin API without following redirects or retrying. It accepts HTTP 200
-with `status=success` and a 32-byte hexadecimal transaction hash, with or
-without the `0x` prefix. A lost or ambiguous reply leaves the transfer
-unconfirmed. Check the chain before any further attempt. A separate manual
-submission can send funds twice. If the local ledger write fails after
-confirmation, the error includes the transaction hash and warns against
-resending. This check relies on the Admin API receipt.
+Only Administrators can fund authorities. The [Dashboard funding contract](../README.md#funding-an-authority)
+requires a UUID for each order. The primary key of `wallet_funding_requests`
+protects the entire Dashboard database across sessions and PHP processes.
+It binds the first request to its administrator, destination and numeric
+amount as sent to Admin. The claim commits before HTTP. Only the successful
+claimant may submit, with redirects and automatic retries disabled.
+
+Admin must return HTTP 200, `status=success` and a 32-byte hexadecimal hash
+with or without the `0x` prefix. A single local transaction writes the
+confirmed transfer and its receipt reference. A repeated order reads that
+receipt. Without a reference the order stays blocked, even after a crash
+before dispatch. A ledger failure after confirmation returns the hash to
+the original caller. Check the chain before any manual decision to send
+again. No expiry or automatic retry can safely infer the chain outcome.
+
+This protects one order ID. Two forms, two different UUIDs or a call from
+another installation can still send two payments. Retain the request table
+with the ledger. Restoring an older snapshot, dropping the table or using
+older code can lose replay protection. Reconcile outstanding transfers before
+a rollback. The Admin API and Minter contracts are unchanged.
 
 Master Wallet displays the current balance only when Admin API confirms
 chain connectivity. This read never writes balance samples. Transfers are
@@ -506,3 +524,22 @@ the midpoint. The full local run passed 152 PHPUnit tests with 2,443
 assertions, 13 Node tests and the two-process worker cache check. Node used
 a simulated DOM. Admin API and chain effects were simulated throughout.
 No deployed service was contacted.
+
+### Funding replay and pending PID ownership
+
+Local tests used PHP 8.3.32, PHPUnit 9.6.20 and disposable MySQL 8.0.46
+instances. Admin API was simulated. No live wallet or chain was used.
+
+| Concurrent actions | Observed result |
+| --- | --- |
+| Same order during submission, then after confirmation | HTTP 409, then 200 with the recorded receipt. One upstream call. |
+| Same order during submission, then after killing the sender | HTTP 409 both times. One upstream call and no confirmed ledger entry for that order. |
+| PID preparation before deletion or demotion | The account change returned 422. The administrator and pending batch remained. |
+| Deletion or demotion before PID preparation | Preparation returned 403. No orphaned batch was created. |
+
+The [administrator test](development.md#concurrent-administrator-changes-on-mysql)
+observed InnoDB lock waits in both orders for each action. All four last
+administrator cases passed again. The [funding test](development.md#concurrent-funding-requests-on-mysql)
+counted simulated upstream calls independently of the ledger. The existing
+PID interruption test also passed. The full local run passed 159 PHPUnit
+tests with 2,543 assertions, 13 Node tests and the two-process cache check.

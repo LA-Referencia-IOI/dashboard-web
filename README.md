@@ -217,13 +217,39 @@ uses an ordinary form without SweetAlert; the backend rejects unregistered
 NAAN IDs or numbers.
 Edit details belongs to Information; authorization belongs to Permissions;
 public key management belongs to Minter access; Add funds belongs to Balance.
-Funding uses an inline HTML form identifying the recipient and master wallet.
-It submits once with CSRF protection and redirects to the authority. The
-Dashboard records a transfer only after Admin API reports success with a
-transaction hash. If the reply is lost, check the transaction on chain
-before deciding whether to submit again. A confirmed transfer with a
-local history error must not be sent again. Use the displayed hash to
-locate the receipt. The local ledger can be incomplete.
+### Funding an authority
+
+Apply Dashboard migration `2026_12_22_000002_create_wallet_funding_requests_table`
+through the deployer before enabling this version. Finish outstanding requests
+on older versions first. The migration adds an empty request table and leaves
+existing transfers untouched. A browser page opened before the update needs
+a refresh to obtain an order ID.
+
+**Add funds** includes a new UUID in each rendered form. The browser sends
+it with the amount and CSRF token. A replay of that form returns the saved
+receipt when available. The Dashboard redirects back to the authority with
+the outcome. Loading a new form creates a distinct order, even for the same
+amount and recipient.
+
+JSON callers of the authenticated Dashboard endpoint
+`POST /dashboard/authority/{authority}/fund` must now include `request_id`.
+Generate a UUID once per intended transfer and reuse it for that order.
+
+```json
+{"request_id": "d75ded9e-10c6-40cf-8003-1777388f5de8", "amount": "0.05"}
+```
+
+| JSON result | What to do |
+| --- | --- |
+| 200 and `tx_hash` | Keep the receipt. A confirmed replay returns the same hash. |
+| 422 for a missing or invalid UUID | Correct the input before submitting an order. |
+| 409 for a changed sender, recipient or amount | Check the original order details. |
+| 409 while in progress or unconfirmed, a timeout or a lost response | Verify the transaction and pending activity on chain before deciding on a new order. |
+| 500 with a confirmed hash | Keep the hash and check the local ledger. Never resend to repair the ledger. |
+
+After an uncertain outcome, the Dashboard blocks only the original UUID.
+A new UUID can move funds again. Never generate a fresh UUID automatically
+after an error. Direct Admin API clients are outside this protection.
 
 Both wallet views show **Unavailable** when a live balance cannot be
 verified. A confirmed zero reads
@@ -285,7 +311,10 @@ through the deployer before using this version. No Minter migration is required.
    an unfinished batch requires confirmation and ends the option to resume it.
    It cannot cancel or reverse any submitted transaction.
 
-Only one batch can be open per administrator and source. Coordinate other
+Only one batch can be open per administrator and source. A pending batch
+blocks deletion of its owner and removal of the Administrator role. The
+owner must complete or explicitly close each pending batch first. Completed
+batches can stay open. Receipts survive account removal. Coordinate other
 administrators using the same wallet. See [recovery limits](docs/dashboard-review.md#pid-transfer-recovery).
 
 **Deactivate authority** is available when the blockchain reports zero owned

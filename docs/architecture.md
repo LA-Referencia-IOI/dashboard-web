@@ -28,7 +28,8 @@ all proxies, so network policy must restrict direct access to the application.
 
 | Code | Responsibility |
 |---|---|
-| `app/Http/Controllers/Dashboard/AuthorityController.php` and `app/Services/AdminAuthorityApi.php` | Local authority records and Admin requests for registration, keys, ownership counts, retirement and funding |
+| `app/Http/Controllers/Dashboard/AuthorityController.php` and `app/Services/AdminAuthorityApi.php` | Local authority records and Admin requests for registration, keys, ownership counts and retirement |
+| `app/Http/Controllers/Dashboard/FundingController.php` | Claim each funding UUID before submitting to Admin API and link confirmed requests to the local wallet ledger |
 | `app/Http/Controllers/Dashboard/PidTransferController.php` and `app/Models/PidTransferBatch.php` | Read on-chain PID inventory, save the selection and process one ownership change per step through Admin API |
 | `app/Http/Controllers/Dashboard/ArkController.php` | Published ARK counts and recent events from Admin API, original metadata from Resolver |
 | `app/Http/Controllers/Dashboard/MasterWalletController.php` | Read current balance through Admin API and page through local authority transfers |

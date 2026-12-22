@@ -4,6 +4,7 @@ use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Controllers\Dashboard\HomeController;
 use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\MasterWalletController;
+use App\Http\Controllers\Dashboard\FundingController;
 use App\Http\Controllers\Dashboard\InstitutionController;
 use App\Http\Controllers\Dashboard\AuthorityController;
 use App\Http\Controllers\Dashboard\ArkController;
@@ -55,7 +56,7 @@ Route::group(['middleware' => ['https.protocol']], function () {
             Route::post('authority/{authority}/transfer-pids/close', [PidTransferController::class, 'close'])->name('authorities.transferClose');
             Route::post('authority/{authority}/register', [AuthorityController::class, 'registerAuthority'])->name('authorities.register');
             Route::put('authority/{authority}/client-key', [AuthorityController::class, 'saveClientKey'])->name('authorities.clientKey');
-            Route::post('authority/{authority}/fund', [AuthorityController::class, 'fund'])->name('authorities.fund');
+            Route::post('authority/{authority}/fund', [FundingController::class, 'store'])->name('authorities.fund');
             Route::post('authority/{authority}/authorize-naan', [AuthorityController::class, 'authorizeNaan'])->name('authorities.authorizeNaan');
             Route::get('authority/{authority}/add-naans', [AuthorityController::class, 'addNaans'])->name('authorities.addNaans');
             Route::post('authority/{authority}/sync-naans', [AuthorityController::class, 'syncNaans'])->name('authorities.syncNaans');

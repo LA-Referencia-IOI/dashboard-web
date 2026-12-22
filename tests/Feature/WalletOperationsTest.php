@@ -9,6 +9,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class WalletOperationsTest extends TestCase
@@ -43,9 +44,9 @@ class WalletOperationsTest extends TestCase
         Http::fakeSequence()->push(['status' => 'success', 'transaction_hash' => $first])
             ->push(['status' => 'success', 'transaction_hash' => $second]);
 
-        $this->postJson($this->url . '/fund', ['amount' => '0.05'])->assertOk()
+        $this->postJson($this->url . '/fund', ['request_id' => (string) Str::uuid(), 'amount' => '0.05'])->assertOk()
             ->assertJson(['success' => true, 'tx_hash' => $first]);
-        $this->post($this->url . '/fund', ['amount' => '0.1'])->assertRedirect($this->url)
+        $this->post($this->url . '/fund', ['request_id' => (string) Str::uuid(), 'amount' => '0.1'])->assertRedirect($this->url)
             ->assertSessionHas('code', 'success');
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => $request->method() === 'POST'
@@ -56,6 +57,78 @@ class WalletOperationsTest extends TestCase
             'authority_id' => $this->authority->id, 'amount' => 0.05, 'tx_hash' => $first,
         ]);
         $this->assertDatabaseHas('wallet_transfers', ['amount' => 0.1, 'tx_hash' => $second]);
+    }
+
+    public function test_repeating_one_order_returns_the_receipt_without_sending_again(): void
+    {
+        $hash = '0x' . str_repeat('b', 64);
+        Http::fake(['*' => Http::response(['status' => 'success', 'transaction_hash' => $hash])]);
+        $order = ['request_id' => (string) Str::uuid(), 'amount' => '0.05'];
+        $this->postJson($this->url . '/fund', $order)->assertOk()->assertJson(['tx_hash' => $hash]);
+        $this->postJson($this->url . '/fund', $order)->assertOk()->assertJson(['tx_hash' => $hash]);
+        Http::assertSentCount(1);
+        $this->assertDatabaseCount('wallet_transfers', 1);
+    }
+
+    public function test_a_request_id_cannot_be_reused_for_another_amount_recipient_or_administrator(): void
+    {
+        $hash = str_repeat('a', 64);
+        Http::fake(['*' => Http::response(['status' => 'success', 'transaction_hash' => $hash])]);
+        $order = ['request_id' => (string) Str::uuid(), 'amount' => '0.05'];
+        $this->postJson($this->url . '/fund', $order)->assertOk();
+        $this->postJson($this->url . '/fund', ['amount' => '0.1'] + $order)
+            ->assertStatus(409)->assertDontSee($hash);
+        $other = Authority::create([
+            'name' => 'Other', 'responsible' => 'Contact', 'email' => 'other@example.test', 'status' => 'active',
+        ]);
+        $this->postJson(route('authorities.fund', $other), $order)->assertStatus(409)->assertDontSee($hash);
+        $this->actingAs(User::create([
+            'profile' => 0, 'name' => 'Another', 'email' => 'another@example.test', 'password' => bcrypt('test'),
+        ]));
+        $this->postJson($this->url . '/fund', $order)->assertStatus(409)->assertDontSee($hash);
+        Http::assertSentCount(1);
+    }
+
+    public function test_browser_form_replay_is_safe_and_new_order_allows_the_same_amount(): void
+    {
+        $sent = 0;
+        Http::fake(function ($request) use (&$sent) {
+            if ($request->method() === 'GET') {
+                return Http::response([], 503);
+            }
+            $sent++;
+            return Http::response(['status' => 'success', 'transaction_hash' => hash('sha256', (string) $sent)]);
+        });
+        $getId = function () {
+            $page = $this->get($this->url)->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/name="request_id" value="([^"]+)"/', $page, $matches));
+            $this->assertTrue(Str::isUuid($matches[1]));
+            return $matches[1];
+        };
+        $first = $getId();
+        $this->post($this->url . '/fund', ['request_id' => $first, 'amount' => '0.0500'])
+            ->assertSessionHas('code', 'success');
+        $this->post($this->url . '/fund', ['request_id' => strtoupper($first), 'amount' => '0.05'])
+            ->assertSessionHas('message', fn ($text) => str_contains($text, 'No new funds sent'));
+        $this->assertSame(1, $sent);
+        $second = $getId();
+        $this->assertNotSame($first, $second);
+        $this->post($this->url . '/fund', ['request_id' => $second, 'amount' => '0.05'])
+            ->assertSessionHas('code', 'success');
+        $this->assertSame(2, $sent);
+        $this->assertDatabaseCount('wallet_transfers', 2);
+    }
+
+    public function test_unknown_outcome_blocks_only_the_original_order(): void
+    {
+        Http::fakeSequence()->push([], 503)->push(['status' => 'success', 'transaction_hash' => str_repeat('c', 64)]);
+        $order = ['request_id' => (string) Str::uuid(), 'amount' => '1'];
+        $this->postJson($this->url . '/fund', $order)->assertStatus(503);
+        $this->postJson($this->url . '/fund', $order)->assertStatus(409);
+        $this->postJson($this->url . '/fund', ['request_id' => (string) Str::uuid()] + $order)->assertOk();
+        $this->postJson($this->url . '/fund', $order)->assertStatus(409);
+        $this->assertDatabaseCount('wallet_transfers', 1);
+        Http::assertSentCount(2);
     }
 
     public function invalidReceipts(): array
@@ -75,8 +148,10 @@ class WalletOperationsTest extends TestCase
     public function test_no_unconfirmed_transfer_is_recorded(int $status, $body, int $expected): void
     {
         Http::fake(['*' => Http::response($body, $status)]);
-        $this->postJson($this->url . '/fund', ['amount' => 1])->assertStatus($expected)
+        $order = ['request_id' => (string) Str::uuid(), 'amount' => 1];
+        $this->postJson($this->url . '/fund', $order)->assertStatus($expected)
             ->assertJson(['success' => false])->assertDontSee('internal error');
+        $this->postJson($this->url . '/fund', $order)->assertStatus(409);
         Http::assertSentCount(1);
         $this->assertDatabaseCount('wallet_transfers', 0);
     }
@@ -88,9 +163,12 @@ class WalletOperationsTest extends TestCase
             $calls++;
             throw new ConnectionException('internal timeout');
         });
-        $this->post($this->url . '/fund', ['amount' => 1])->assertRedirect($this->url)
+        $order = ['request_id' => (string) Str::uuid(), 'amount' => 1];
+        $this->post($this->url . '/fund', $order)->assertRedirect($this->url)
             ->assertSessionHas('code', 'danger')
             ->assertSessionHas('message', fn ($text) => str_contains($text, 'Verify the transaction on chain'));
+        $this->travel(2)->days();
+        $this->postJson($this->url . '/fund', $order)->assertStatus(409);
         $this->assertSame(1, $calls);
         $this->assertDatabaseCount('wallet_transfers', 0);
     }
@@ -101,8 +179,10 @@ class WalletOperationsTest extends TestCase
         Http::fake(['*' => Http::response(['status' => 'success', 'transaction_hash' => $hash])]);
         DB::statement("CREATE TRIGGER reject_transfer BEFORE INSERT ON wallet_transfers
             BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
-        $this->postJson($this->url . '/fund', ['amount' => 1])->assertStatus(500)
+        $order = ['request_id' => (string) Str::uuid(), 'amount' => 1];
+        $this->postJson($this->url . '/fund', $order)->assertStatus(500)
             ->assertJson(['success' => false, 'tx_hash' => $hash])->assertSee('Do not resend');
+        $this->postJson($this->url . '/fund', $order)->assertStatus(409);
         Http::assertSentCount(1);
         $this->assertDatabaseCount('wallet_transfers', 0);
     }
@@ -110,9 +190,13 @@ class WalletOperationsTest extends TestCase
     public function test_invalid_amount_or_missing_configuration_never_sends_funds(): void
     {
         Http::fake();
-        $this->postJson($this->url . '/fund', ['amount' => 0])->assertStatus(422);
+        $order = ['request_id' => (string) Str::uuid(), 'amount' => 1];
+        $this->postJson($this->url . '/fund', ['amount' => 0] + $order)->assertJsonValidationErrors('amount');
+        $this->postJson($this->url . '/fund', ['amount' => 1])->assertJsonValidationErrors('request_id');
+        $this->postJson($this->url . '/fund', ['request_id' => 'invalid'] + $order)->assertJsonValidationErrors('request_id');
         config(['services.dark.admin_api_url' => null]);
-        $this->postJson($this->url . '/fund', ['amount' => 1])->assertStatus(500);
+        $this->postJson($this->url . '/fund', $order)->assertStatus(500);
+        $this->assertDatabaseCount('wallet_funding_requests', 0);
         $this->get(self::MASTER)->assertOk()->assertSeeText('Unavailable');
         Http::assertNothingSent();
     }

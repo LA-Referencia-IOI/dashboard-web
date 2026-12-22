@@ -114,12 +114,16 @@ export CACHE_DRIVER=array SESSION_DRIVER=array QUEUE_CONNECTION=sync
 php tests/Integration/admin-concurrency.php
 ```
 
-The test creates the real users table and refuses to reuse it. Discard the
+The test requires an empty database and runs all Dashboard migrations. Discard the
 test database after each run. Two PHP processes use separate MySQL connections
 and submit requests through Laravel's HTTP kernel with synthetic signed-in users.
 A coordinator holds both rows until InnoDB reports two distinct waiting threads.
 A timeout, unexpected redirect, missing wait, incorrect account state or missing
-403 fails the test. Expect four result lines and a final `PASS` line.
+403 fails the test. Additional cases race batch preparation against account
+deletion and demotion. The coordinator keeps the first request's transaction open until the
+competing request passes middleware and waits for the account lock. The test
+checks both commit orders and verifies that every pending batch retains an
+administrator. Expect a final `PASS` line.
 
 ### Concurrent NAAN changes on MySQL
 
@@ -147,6 +151,27 @@ second waiting for that primary key. Admin API is simulated with an existing
 permission. Each case checks both HTTP results, the registry fields and
 the authority link. Expect six InnoDB waits and a final `PASS` line.
 Discard the disposable database after the run.
+
+### Concurrent funding requests on MySQL
+
+Run [the funding test](../tests/Integration/funding-concurrency.php) with a
+fresh local MySQL 8 instance, PHP CLI, PDO MySQL and `proc_open`. Use the
+uncached testing configuration and set `DB_PORT`, `DB_USERNAME` and
+`DB_PASSWORD` for the empty `dashboard_funding_test` database on loopback.
+Leave `DATABASE_URL` and `DB_SOCKET` unset.
+
+```bash
+export APP_ENV=testing APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+export DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=dashboard_funding_test
+export CACHE_DRIVER=array SESSION_DRIVER=array QUEUE_CONNECTION=sync
+php tests/Integration/funding-concurrency.php
+```
+
+The test migrates the empty database. A separate PHP process submits the
+first request to a simulated Admin API. The coordinator observes the call
+in a lab table and submits the same UUID while the first response is blocked.
+It then releases or terminates the child and repeats the request. Expect two
+PASS lines with one upstream call each. Discard the lab database afterwards.
 
 ### PID transfer interruption on MySQL
 

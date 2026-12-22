@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Authority;
 use App\Models\PidTransferBatch;
+use App\Models\User;
 use App\Services\AdminAuthorityApi;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -58,10 +60,16 @@ class PidTransferController extends Controller
 
         $admin = $request->user()->id;
         try {
-            PidTransferBatch::create([
-                'user_id' => $admin, 'source_authority_id' => $authority->id, 'target_authority_id' => $target,
-                'reason' => $data['reason'], 'arks' => $arks, 'receipts' => [], 'token' => (string) Str::uuid(),
-            ]);
+            DB::transaction(function () use ($admin, $authority, $target, $data, $arks) {
+                // A removal can win after middleware authorizes this request.
+                // Recheck the locked account before creating work only it can resume.
+                $owner = User::whereKey($admin)->lockForUpdate()->first();
+                abort_unless($owner && $owner->can('administer-dashboard'), 403);
+                PidTransferBatch::create([
+                    'user_id' => $admin, 'source_authority_id' => $authority->id, 'target_authority_id' => $target,
+                    'reason' => $data['reason'], 'arks' => $arks, 'receipts' => [], 'token' => (string) Str::uuid(),
+                ]);
+            });
         } catch (QueryException $error) {
             // Two tabs may prepare concurrently. Keep the existing selection intact.
             if (!PidTransferBatch::current($admin, $authority->id)) {

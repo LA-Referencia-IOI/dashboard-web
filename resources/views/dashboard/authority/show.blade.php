@@ -27,6 +27,9 @@
             {{ session('message') }}
         </div>
     @endif
+    @error('request_id')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
     <nav class="authority-breadcrumb" aria-label="Breadcrumb">
         <a href="{{ route('authorities.index') }}">Authorities</a> <span class="mx-2">/</span> {{ $authority->name }}
     </nav>
@@ -121,6 +124,7 @@
                             <summary class="btn btn-outline-primary btn-sm">Add funds</summary>
                             <form action="{{ route('authorities.fund', $authority->id) }}" method="POST" id="authority-fund-form">
                                 @csrf
+                                <input type="hidden" name="request_id" value="{{ \Illuminate\Support\Str::uuid() }}">
                                 <p class="small">Recipient: <strong>{{ $authority->name }}</strong></p>
                                 <div class="form-group">
                                     <label for="fund-amount">Amount (dark)</label>
@@ -129,7 +133,7 @@
                                         class="form-control @error('amount') is-invalid @enderror">
                                     @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
-                                <p class="small text-muted">Confirming transfers this amount from the master wallet.</p>
+                                <p class="small text-muted">Each new form starts a separate transfer. Check the chain first if a previous result is uncertain.</p>
                                 <button type="submit" class="btn btn-primary">Confirm transfer</button>
                             </form>
                         </details>

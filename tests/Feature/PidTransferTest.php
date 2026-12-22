@@ -167,6 +167,61 @@ class PidTransferTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_pending_batch_blocks_deletion_until_explicit_close(): void
+    {
+        Http::fake(['*' => Http::response([], 503)]);
+        $batch = $this->prepare();
+        $other = $this->user(0);
+        $url = route('users.destroy', $this->admin);
+        $this->actingAs($other)->from(route('users.index'))->delete($url)
+            ->assertRedirect(route('users.index'))->assertSessionHasErrors('pid_batch');
+        $this->get(route('users.index'))->assertSeeText('pending PID');
+        $this->actingAs($this->admin)->postJson($this->step, ['token' => $batch->token])
+            ->assertJsonPath('status', 'unconfirmed');
+        $this->actingAs($other)->deleteJson($url)->assertStatus(422)->assertJsonValidationErrors('pid_batch');
+        $this->assertNotNull($this->admin->fresh());
+        $this->actingAs($this->admin)->post($this->close, ['token' => $batch->refresh()->token, 'confirm' => true])
+            ->assertRedirect($this->page);
+        $this->actingAs($other)->delete($url)->assertRedirect(route('users.index'));
+        $this->assertNull($this->admin->fresh());
+        $this->assertNull($batch->fresh()->open);
+        Http::assertSentCount(1);
+    }
+
+    public function test_partial_batch_blocks_demotion_but_allows_contact_changes_and_completion(): void
+    {
+        Http::fake(fn ($request) => Http::response($this->receipt($request->data())));
+        $this->input['arks'] = ['ark:12345/a', 'ark:12345/b'];
+        $batch = $this->prepare();
+        $this->postJson($this->step, ['token' => $batch->token])->assertOk();
+        $other = $this->user(0);
+        $url = route('users.update', $this->admin);
+        $data = ['email' => $this->admin->email, 'name' => 'Updated'];
+        $this->actingAs($other);
+        foreach ([2, 3] as $profile) {
+            $this->putJson($url, $data + ['profile' => $profile])->assertStatus(422)->assertJsonValidationErrors('pid_batch');
+        }
+        $this->assertSame(0, $this->admin->fresh()->profile);
+        $this->assertSame($this->admin->name, $this->admin->fresh()->name);
+        $this->put($url, $data + ['profile' => 0])->assertRedirect(route('users.index'));
+        $this->assertSame('Updated', $this->admin->fresh()->name);
+        $this->actingAs($this->admin->fresh())->postJson($this->step, ['token' => $batch->refresh()->token])->assertOk();
+        $this->actingAs($other)->put($url, $data + ['profile' => 3])->assertRedirect(route('users.index'));
+        $this->assertSame(3, $this->admin->fresh()->profile);
+        $this->assertCount(2, $batch->fresh()->receipts);
+    }
+
+    public function test_complete_batch_does_not_block_deletion_and_keeps_its_receipt(): void
+    {
+        Http::fake(fn ($request) => Http::response($this->receipt($request->data())));
+        $this->input['arks'] = ['ark:12345/a'];
+        $batch = $this->prepare();
+        $this->postJson($this->step, ['token' => $batch->token])->assertJsonPath('status', 'transferred');
+        $this->actingAs($this->user(0))->delete(route('users.destroy', $this->admin))->assertRedirect(route('users.index'));
+        $this->assertNull($this->admin->fresh());
+        $this->assertSame('transferred', $batch->fresh()->receipts[0]['status']);
+    }
+
     public function test_bad_selections_are_rejected_before_preparation(): void
     {
         Http::fake();

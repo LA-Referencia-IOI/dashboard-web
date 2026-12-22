@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Dashboard;
 use App\Enums\UserType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\UserRequest;
+use App\Models\PidTransferBatch;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -48,7 +50,7 @@ class UserController extends Controller
         $data = $request->attributesToSave();
         DB::transaction(function () use ($user, $data) {
             if ((int) $data['profile'] !== UserType::Administrator) {
-                $this->guardLastAdministrator($user);
+                $this->guardAdministratorRemoval($user);
             }
             $user->update($data);
         });
@@ -60,7 +62,7 @@ class UserController extends Controller
     public function destroy(User $user)
     {
         DB::transaction(function () use ($user) {
-            $this->guardLastAdministrator($user);
+            $this->guardAdministratorRemoval($user);
             $user->delete();
         });
 
@@ -68,7 +70,7 @@ class UserController extends Controller
             ->with(['message' => 'User deleted.', 'code' => 'success']);
     }
 
-    private function guardLastAdministrator(User $user): void
+    private function guardAdministratorRemoval(User $user): void
     {
         // Serialize concurrent removals so two requests cannot remove both admins.
         $admins = User::where('profile', UserType::Administrator)
@@ -76,5 +78,17 @@ class UserController extends Controller
 
         abort_if($admins->count() === 1 && $admins->contains($user->id), 403,
             'At least one administrator must remain.');
+
+        // The administrator rows are already locked. Read the latest state of
+        // every open batch, including any prepared while waiting for that lock.
+        $batches = PidTransferBatch::where('user_id', $user->id)->where('open', true)
+            ->lockForUpdate()->get(['arks', 'receipts']);
+        foreach ($batches as $batch) {
+            if (!$batch->complete()) {
+                throw ValidationException::withMessages([
+                    'pid_batch' => 'This administrator has pending PID transfers. Ask them to finish or close each batch first.',
+                ]);
+            }
+        }
     }
 }

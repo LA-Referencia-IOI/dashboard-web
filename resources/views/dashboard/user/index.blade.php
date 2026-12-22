@@ -1,6 +1,9 @@
 @extends('adminlte::page')
 
 @section('content')
+    @error('pid_batch')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
     @if (session('message'))
         <div class="alert alert-{{ session('code') }} alert-dismissible">
             <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
