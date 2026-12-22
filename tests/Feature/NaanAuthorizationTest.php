@@ -6,6 +6,7 @@ use App\Models\Authority;
 use App\Models\Naan;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -76,6 +77,63 @@ class NaanAuthorizationTest extends TestCase
             ->assertViewHas('availableNaans', fn ($list) => $list->pluck('naan')->all() === ['12345']);
     }
 
+    public function test_confirmed_permission_can_be_linked_after_database_recovery_without_another_post(): void
+    {
+        DB::statement("CREATE TRIGGER reject_link BEFORE INSERT ON authority_naan
+            BEGIN SELECT RAISE(ABORT, 'private database error'); END");
+        Http::fakeSequence()->push($this->registry([]))
+            ->push(['status' => 'success', 'transaction_hash' => '0x' . str_repeat('a', 64)])
+            ->push($this->registry(['01234']));
+
+        $this->postJson($this->url . '/authorize-naan', ['naan' => '01234'])
+            ->assertStatus(503)->assertJson(['success' => false])
+            ->assertSee('Authorization confirmed, local link unconfirmed: 01234')
+            ->assertDontSee('private database error')->assertDontSee('INSERT');
+        $this->assertDatabaseCount('authority_naan', 0);
+        DB::statement('DROP TRIGGER reject_link');
+        $this->postJson($this->url . '/authorize-naan', ['naan' => '01234'])
+            ->assertOk()->assertJson(['success' => true]);
+        $this->assertDatabaseCount('authority_naan', 1);
+        Http::assertSentCount(3);
+        $this->assertCount(1, Http::recorded(fn ($request) => $request->method() === 'POST'));
+    }
+
+    public function test_batch_reports_each_outcome_and_keeps_linking_after_one_local_failure(): void
+    {
+        $second = Naan::create(['naan' => '01235', 'organization_name' => 'Second']);
+        $third = Naan::create(['naan' => '01236', 'organization_name' => 'Third']);
+        $fourth = Naan::create(['naan' => '01237', 'organization_name' => 'Fourth']);
+        DB::statement("CREATE TRIGGER reject_second BEFORE INSERT ON authority_naan
+            WHEN NEW.naan_id = {$second->id} BEGIN SELECT RAISE(ABORT, 'private database error'); END");
+        $authorized = [];
+        Http::fake(function ($request) use (&$authorized) {
+            if ($request->method() === 'GET') {
+                return Http::response($this->registry($authorized));
+            }
+            if ($request['naan'] === '01236') {
+                return Http::response([], 403);
+            }
+            $authorized[] = $request['naan'];
+            return Http::response(['status' => 'success']);
+        });
+
+        $this->post($this->url . '/sync-naans', ['naans' => [$this->naan->id, $second->id, $third->id, $fourth->id]])
+            ->assertRedirect($this->url . '/add-naans')->assertSessionHas('code', 'warning');
+        $this->assertSame(['01234', '01237'], $this->authority->naans()->orderBy('naan')->pluck('naan')->all());
+        $this->get($this->url . '/add-naans')->assertOk()
+            ->assertSeeText('Authorized and linked: 01234, 01237.')
+            ->assertSeeText('Authorization confirmed, local link unconfirmed: 01235.')
+            ->assertSeeText('Authorization unconfirmed: 01236.')
+            ->assertDontSee('private database error')
+            ->assertViewHas('availableNaans', fn ($list) => $list->pluck('naan')->all() === ['01235', '01236']);
+
+        DB::statement('DROP TRIGGER reject_second');
+        $this->post($this->url . '/sync-naans', ['naans' => [$second->id]])->assertSessionHas('code', 'success');
+        $this->assertDatabaseCount('authority_naan', 3);
+        $this->assertSame(['01234', '01235', '01237'], $authorized);
+        $this->assertCount(4, Http::recorded(fn ($request) => $request->method() === 'POST'));
+    }
+
     public function test_lost_response_is_reconciled_without_reposting_even_on_a_later_submit(): void
     {
         $posts = 0;
@@ -122,7 +180,9 @@ class NaanAuthorizationTest extends TestCase
             $this->naan->update(['naan' => '98765']);
             return Http::response(['status' => 'success']);
         });
-        $this->postJson($this->url . '/authorize-naan', ['naan' => '01234'])->assertStatus(409);
+        $this->postJson($this->url . '/authorize-naan', ['naan' => '01234'])->assertStatus(409)
+            ->assertSee('Authorization confirmed, local link unconfirmed: 01234')
+            ->assertDontSee('98765');
         $this->assertDatabaseCount('authority_naan', 0);
     }
 

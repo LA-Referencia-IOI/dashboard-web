@@ -62,7 +62,7 @@
             </div>
         </div>
         <div class="box-footer clearfix">
-              {{ ($users != null)? $users->links(): null }}
+            {{ $users->links() }}
         </div>
     </div>
     @include('dashboard.partials.confirm-delete')

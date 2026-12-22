@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Authority;
 use App\Models\WalletTransfer;
+use App\Rules\FundingAmount;
 use App\Services\AdminAuthorityApi;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -16,13 +17,10 @@ class FundingController extends Controller
     {
         $data = $request->validate([
             'request_id' => ['required', 'uuid'],
-            'amount' => ['required', 'numeric', 'min:0.0001'],
+            'amount' => ['required', new FundingAmount()],
         ]);
         $id = strtolower($data['request_id']);
         $amount = (float) $data['amount'];
-        if (!is_finite($amount)) {
-            return $this->reply($request, $authority, 422, 'Invalid transfer amount.');
-        }
         if (trim((string) config('services.dark.admin_api_url')) === '') {
             return $this->reply($request, $authority, 500, 'Admin API not configured.');
         }
@@ -67,9 +65,9 @@ class FundingController extends Controller
         // Only a confirmed transfer enters the ledger. Publish its receipt and
         // the reference used by retries in the same local transaction.
         try {
-            DB::transaction(function () use ($orders, $authority, $amount, $hash) {
+            DB::transaction(function () use ($orders, $authority, $value, $hash) {
                 $transfer = WalletTransfer::create([
-                    'authority_id' => $authority->id, 'amount' => $amount, 'tx_hash' => $hash,
+                    'authority_id' => $authority->id, 'amount' => $value, 'tx_hash' => $hash,
                 ]);
                 $orders->update(['transfer_id' => $transfer->id]);
             });

@@ -15,16 +15,21 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $total = User::count();
-        $s = isset($request['s']) ? $request['s'] : null;
-        if ($s) {
-            $users = User::where('name', 'LIKE', '%' . $s . '%')
-                ->orderBy('name')
-                ->paginate(config('pagination.default'));
-        } else {
-            $users = User::orderBy('name')->paginate(config('pagination.default'));
+        $s = $request->query('s');
+        $s = is_string($s) ? $s : '';
+        $query = User::orderBy('name')->orderBy('id');
+        if ($s !== '') {
+            $query->where('name', 'LIKE', '%' . $s . '%');
         }
-        return view('dashboard.user.index', compact('users', 'total', 's'));
+
+        // The gateway strips the public prefix before the request reaches Laravel.
+        $users = $query->paginate(config('pagination.default'))
+            ->withPath(route('users.index'));
+        if ($s !== '') {
+            $users->appends(['s' => $s]);
+        }
+
+        return view('dashboard.user.index', compact('users', 's'));
     }
 
     public function create()

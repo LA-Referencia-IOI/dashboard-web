@@ -122,9 +122,12 @@
                                 <p class="small">Recipient: <strong>{{ $authority->name }}</strong></p>
                                 <div class="form-group">
                                     <label for="fund-amount">Amount (dark)</label>
-                                    <input id="fund-amount" name="amount" type="number" step="0.0001" min="0.0001" required
+                                    <input id="fund-amount" name="amount" type="number" required
+                                        step="{{ \App\Rules\FundingAmount::MIN }}" min="{{ \App\Rules\FundingAmount::MIN }}"
+                                        max="{{ \App\Rules\FundingAmount::MAX }}" aria-describedby="fund-precision"
                                         value="{{ old('amount') }}" placeholder="0.05"
                                         class="form-control @error('amount') is-invalid @enderror">
+                                    <small id="fund-precision" class="form-text text-muted">Use up to four decimal places.</small>
                                     @error('amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 <p class="small text-muted">Each new form starts a separate transfer. Check the chain first if a previous result is uncertain.</p>

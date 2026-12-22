@@ -37,6 +37,11 @@ to highlight one section, including on nested pages such as worker errors.
 This works both at the site root and behind a gateway that strips `/admin`.
 Menu visibility follows the gates enforced independently on the routes.
 
+Users and Authorities build pagination links from their public routes.
+Both lists sort by name and then ID to keep equal names in a stable order.
+Users preserves only the name filter across pages, including a search for
+`0`. The paginator supplies the total without a second count query.
+
 ## Global profiles
 
 | Capability | Administrator (0) | Operator (3) | Viewer (2) |
@@ -201,10 +206,17 @@ The single and batch authorization actions check the current authority in
 Admin API before submitting changes. A confirmed permission can be linked
 locally without another POST.
 After a lost reply or server error, the Dashboard reads the registry once.
-It never automatically resends the authorization. A batch reports confirmed
-and unresolved numbers separately. Retry unresolved numbers from **Add NAANs**
-after checking the authority. The form also lists historical local links that
-lack on-chain permission. Opening the form leaves existing records intact.
+It never automatically resends the authorization.
+
+Each confirmed permission has its own local transaction. A database failure
+or concurrent renumbering can leave the link unconfirmed. The batch continues
+and distinguishes successful links, confirmed permissions without a confirmed
+link and unconfirmed permissions. No SQL or exception details appear in the
+summary. The single-number JSON action returns HTTP 503 for a local database
+failure and 409 for a changed or missing row. A failed commit can have an
+unknown outcome. Check the registry and reload **Add NAANs** before retrying.
+The form also lists historical local links that lack on-chain permission.
+Opening the form leaves existing records intact.
 
 ### Local NAAN registry
 
@@ -282,6 +294,14 @@ protects the entire Dashboard database across sessions and PHP processes.
 It binds the first request to its administrator, destination and numeric
 amount as sent to Admin. The claim commits before HTTP. Only the successful
 claimant may submit, with redirects and automatic retries disabled.
+
+The form and JSON action use the same `FundingAmount` rule. The ledger
+column is `DECIMAL(18,8)`, leaving ten integer digits. Four fractional
+digits match the form step. Validation runs before any order claim.
+The order and ledger use the decimal representation sent to Admin.
+Existing orders and ledger entries are unchanged. Reconcile any older
+order outside the new limits using its original receipt and chain state.
+Do not start a replacement order to work around a validation error.
 
 Admin must return HTTP 200, `status=success` and a 32-byte hexadecimal hash
 with or without the `0x` prefix. A single local transaction writes the
@@ -664,3 +684,26 @@ Two concurrent refreshes shared a single 12-second simulated Minter call.
   counts, a degraded status with live heartbeats and unavailable responses.
 
 These checks used local HTTP doubles. No deployed service was contacted.
+
+### Partial permissions, public page links and funding precision
+
+Local regression checks passed on PHP 8.3.32 with SQLite and simulated
+upstreams (218 tests, 3,122 assertions). All 21 Node tests passed.
+Two concurrent refreshes made one simulated Minter request.
+
+- The gateway tests followed Users and Authorities links in both directions
+  under `/admin`. Users retained an encoded ampersand in the name filter
+  and excluded unrelated query parameters.
+- In SQLite, a four-number batch produced two successful links, one failed
+  local insert and one Admin denial. Retrying the missing link made no
+  additional Admin write. A single-number failure returned a controlled 503.
+- In disposable MySQL 8.0.46, an insert trigger rejected the second of three
+  links. The first and third persisted. After removing the trigger, an
+  explicit retry completed all three links with three simulated Admin POSTs
+  in total. All six InnoDB concurrency cases passed.
+- The same MySQL lab stored `0.00010000` and `9999999999.99990000` exactly.
+  Two invalid submissions and two replays produced no extra Admin writes.
+  Concurrent requests returned 409. Replaying a confirmed order recovered
+  its receipt. Replaying after sender interruption remained blocked.
+
+No migration or live service was required.

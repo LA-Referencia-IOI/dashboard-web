@@ -101,6 +101,9 @@ class WalletOperationsTest extends TestCase
         });
         $getId = function () {
             $page = $this->get($this->url)->assertOk()->getContent();
+            $this->assertStringContainsString('step="0.0001"', $page);
+            $this->assertStringContainsString('min="0.0001"', $page);
+            $this->assertStringContainsString('max="9999999999.9999"', $page);
             $this->assertSame(1, preg_match('/name="request_id" value="([^"]+)"/', $page, $matches));
             $this->assertTrue(Str::isUuid($matches[1]));
             return $matches[1];
@@ -185,6 +188,50 @@ class WalletOperationsTest extends TestCase
         $this->postJson($this->url . '/fund', $order)->assertStatus(409);
         Http::assertSentCount(1);
         $this->assertDatabaseCount('wallet_transfers', 0);
+    }
+
+    public function test_invalid_amounts_do_not_claim_an_order_or_submit_funds(): void
+    {
+        Http::fake();
+        $order = ['request_id' => (string) Str::uuid()];
+        foreach ([
+            '0.00009', '-1', '0.12345', '0.123456789', 0.12345, 0.10000000000000002,
+            '9999999999.99991', '10000000000', 10000000000, '1e100', '1e999', '0,5',
+        ] as $amount) {
+            $this->postJson($this->url . '/fund', $order + ['amount' => $amount])
+                ->assertStatus(422)->assertJsonValidationErrors('amount');
+        }
+        $this->from($this->url)->post($this->url . '/fund', $order + ['amount' => '0.123456789'])
+            ->assertRedirect($this->url)->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('wallet_funding_requests', 0);
+        $this->assertDatabaseCount('wallet_transfers', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_funding_limits_and_equivalent_numeric_replays_preserve_the_amount(): void
+    {
+        $hash = '0x' . str_repeat('c', 64);
+        Http::fake(['*' => Http::response(['status' => 'success', 'transaction_hash' => $hash])]);
+        foreach (['0.0001', '9999999999.9999'] as $amount) {
+            $order = ['request_id' => (string) Str::uuid()];
+            $this->postJson($this->url . '/fund', $order + ['amount' => $amount])->assertOk();
+            $this->postJson($this->url . '/fund', $order + ['amount' => (float) $amount])
+                ->assertOk()->assertJson(['tx_hash' => $hash]);
+            $this->assertDatabaseHas('wallet_funding_requests', $order + ['amount' => $amount]);
+            $this->assertDatabaseHas('wallet_transfers', ['amount' => $amount]);
+            Http::assertSent(fn ($request) => json_encode($request['amount_eth']) === $amount);
+        }
+        Http::assertSentCount(2);
+    }
+
+    public function test_correcting_an_invalid_amount_can_use_the_unclaimed_order_id(): void
+    {
+        Http::fake(['*' => Http::response(['status' => 'success', 'transaction_hash' => str_repeat('e', 64)])]);
+        $order = ['request_id' => (string) Str::uuid()];
+        $this->postJson($this->url . '/fund', $order + ['amount' => '0.01234'])->assertStatus(422);
+        $this->postJson($this->url . '/fund', $order + ['amount' => '0.0123'])->assertOk();
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('wallet_transfers', ['amount' => '0.0123']);
     }
 
     public function test_invalid_amount_or_missing_configuration_never_sends_funds(): void

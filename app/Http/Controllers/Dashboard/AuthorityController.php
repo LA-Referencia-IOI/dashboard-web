@@ -26,8 +26,9 @@ class AuthorityController extends Controller
 
     public function index()
     {
-        $authorities = Authority::orderBy('name')
-            ->paginate(config('pagination.default'));
+        $authorities = Authority::orderBy('name')->orderBy('id')
+            ->paginate(config('pagination.default'))
+            ->withPath(route('authorities.index'));
 
         return view($this->viewPath . 'index', compact('authorities'));
     }

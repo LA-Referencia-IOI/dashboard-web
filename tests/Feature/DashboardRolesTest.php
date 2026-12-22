@@ -46,6 +46,47 @@ class DashboardRolesTest extends TestCase
         ]);
     }
 
+    public function test_user_pagination_preserves_the_public_prefix_and_only_the_search_term(): void
+    {
+        URL::forceRootUrl('https://dashboard.example.org/admin');
+        URL::forceScheme('https');
+        config(['pagination.default' => 2]);
+        $this->actingAs($this->account(0));
+        foreach (['A&B 1', 'A&B 2', 'A&B 3', 'Other'] as $name) {
+            $this->account(2)->update(['name' => $name]);
+        }
+
+        $internal = 'http://internal.test/dashboard/users';
+        $public = 'https://dashboard.example.org/admin/dashboard/users';
+        $this->get($internal . '?s=A%26B&extra=omit')->assertOk()
+            ->assertSee($public . '?s=A%26B&page=2')->assertDontSee('extra=omit')
+            ->assertSeeText('A&B 1')->assertDontSeeText('A&B 3');
+        $this->get($internal . '?s=A%26B&page=2')->assertOk()
+            ->assertSee($public . '?s=A%26B&page=1')->assertSeeText('A&B 3')
+            ->assertDontSeeText('Other')->assertViewHas('users', fn ($users) => $users->total() === 3);
+        $this->get($internal)->assertOk()->assertSee($public . '?page=2');
+        $this->get($internal . '?s=0')->assertOk()->assertSeeText('No users found.');
+        Http::assertNothingSent();
+    }
+
+    public function test_authority_pagination_uses_the_public_route_in_both_directions(): void
+    {
+        URL::forceRootUrl('https://dashboard.example.org/admin');
+        URL::forceScheme('https');
+        config(['pagination.default' => 2]);
+        $this->actingAs($this->account(2));
+        foreach (['Alpha', 'Bravo', 'Charlie'] as $name) {
+            Authority::create(['name' => $name, 'responsible' => 'Contact', 'email' => "$name@example.org"]);
+        }
+        $internal = 'http://internal.test/dashboard/authorities';
+        $public = 'https://dashboard.example.org/admin/dashboard/authorities';
+        $this->get($internal)->assertOk()->assertSee($public . '?page=2')
+            ->assertSeeText('Alpha')->assertDontSeeText('Charlie');
+        $this->get($internal . '?page=2')->assertOk()->assertSee($public . '?page=1')
+            ->assertSeeText('Charlie')->assertDontSeeText('Alpha');
+        Http::assertNothingSent();
+    }
+
     // Use persisted IDs here so renumbering an enum cannot silently grant access.
     public function profiles(): array
     {

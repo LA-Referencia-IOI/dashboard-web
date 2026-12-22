@@ -269,7 +269,9 @@ wallet records unchanged. If a value cannot be verified it appears as
 **Unavailable**. An empty list of confirmed permissions appears as **None**.
 
 Administrators can edit contact details, manage Minter access, add funds and
-select registered NAANs under **Add NAANs**.
+select registered NAANs under **Add NAANs**. Users and Authorities keep the
+public gateway prefix on every page. The Users list also keeps the name search
+when moving between pages.
 
 ### Funding an authority
 
@@ -289,6 +291,13 @@ JSON callers of the authenticated Dashboard endpoint
 `POST /dashboard/authority/{authority}/fund` must now include `request_id`.
 Generate a UUID once per intended transfer and reuse it for that order.
 
+The form and JSON endpoint accept **0.0001 through 9999999999.9999 dark**,
+with up to four decimal places. Send a plain decimal string with one to
+ten digits before the decimal point to preserve the exact input. JSON
+numbers are checked after decoding. Clients that previously sent more
+than four decimal places must adjust before submitting. The Dashboard
+rejects invalid amounts before claiming the order or calling Admin API.
+
 ```json
 {"request_id": "d75ded9e-10c6-40cf-8003-1777388f5de8", "amount": "0.05"}
 ```
@@ -296,7 +305,7 @@ Generate a UUID once per intended transfer and reuse it for that order.
 | JSON result | What to do |
 | --- | --- |
 | 200 and `tx_hash` | Keep the receipt. A confirmed replay returns the same hash. |
-| 422 for a missing or invalid UUID | Correct the input before submitting an order. |
+| 422 for an invalid amount or missing or invalid UUID | Correct the input. A validation failure does not consume a new order ID. |
 | 409 for a changed sender, recipient or amount | Check the original order details. |
 | 409 while in progress or unconfirmed, a timeout or a lost response | Verify the transaction and pending activity on chain before deciding on a new order. |
 | 500 with a confirmed hash | Keep the hash and check the local ledger. Never resend to repair the ledger. |
@@ -323,6 +332,21 @@ stay editable. Only administrators can delete unlinked NAANs. If a new link
 appears while the page is open, the Dashboard refuses deletion and explains
 why. These local actions never grant or revoke blockchain permissions.
 See [local NAAN registry](docs/dashboard-review.md#local-naan-registry).
+
+#### Recovering a partial NAAN batch
+
+**Add NAANs** processes each number independently. Read the summary before
+retrying. A failure to save one link does not stop the remaining numbers.
+
+| Result | Action |
+| --- | --- |
+| Authorized and linked | No further action. |
+| Authorization confirmed, local link unconfirmed | Check that the local record still has the same number. After database recovery, reload **Add NAANs** and select the missing link if it remains listed. |
+| Authorization unconfirmed | Check the permission in Admin before retrying. |
+
+Each explicit retry reads the current permissions first. An existing
+permission requires only the local link. If permissions cannot be read,
+the Dashboard submits no authorizations.
 
 ### Authority creation retries
 

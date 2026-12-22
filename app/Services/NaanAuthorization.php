@@ -6,6 +6,7 @@ use App\Models\Authority;
 use App\Models\Naan;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
+use PDOException;
 
 class NaanAuthorization
 {
@@ -27,32 +28,47 @@ class NaanAuthorization
             ];
         }
 
-        $confirmed = [];
-        $pending = [];
-        $failureStatus = 503;
+        $linked = [];
+        $unlinked = [];
+        $unconfirmed = [];
+        $failureStatus = 200;
         foreach ($naans as $naan) {
             if (!in_array($naan->naan, $authorized, true)) {
                 $status = $this->requestPermission($authority->id, $naan->naan);
                 if ($status !== 200) {
                     $failureStatus = $status;
-                    $pending[] = $naan->naan;
+                    $unconfirmed[] = $naan->naan;
                     continue;
                 }
             }
 
-            if ($this->linkConfirmed($authority, $naan)) {
-                $confirmed[] = $naan->naan;
-            } else {
+            // Admin already confirmed the permission. Even a failed local commit
+            // must never send another authorization or undo earlier links.
+            try {
+                if ($this->linkConfirmed($authority, $naan)) {
+                    $linked[] = $naan->naan;
+                    continue;
+                }
                 $failureStatus = 409;
-                $pending[] = $naan->naan;
+            } catch (PDOException $error) {
+                $failureStatus = 503;
             }
+            $unlinked[] = $naan->naan;
         }
 
-        $message = $confirmed ? 'Authorized and linked: ' . implode(', ', $confirmed) . '.' : '';
-        if ($pending) {
-            $message .= ' Could not confirm or link: ' . implode(', ', $pending) . '. Check permissions before retrying.';
+        $messages = [];
+        if ($linked) {
+            $messages[] = 'Authorized and linked: ' . implode(', ', $linked) . '.';
         }
-        return ['success' => !$pending, 'status' => $pending ? $failureStatus : 200, 'message' => trim($message)];
+        if ($unlinked) {
+            $messages[] = 'Authorization confirmed, local link unconfirmed: ' . implode(', ', $unlinked)
+                . '. Check the local numbers and retry linking from Add NAANs.';
+        }
+        if ($unconfirmed) {
+            $messages[] = 'Authorization unconfirmed: ' . implode(', ', $unconfirmed)
+                . '. Check permissions before retrying.';
+        }
+        return ['success' => $failureStatus === 200, 'status' => $failureStatus, 'message' => implode(' ', $messages)];
     }
 
     private function requestPermission(string $uuid, string $number): int
