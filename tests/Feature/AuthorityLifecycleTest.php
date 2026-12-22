@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Authority;
 use App\Models\User;
+use App\Services\AdminAuthorityApi;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -56,6 +57,33 @@ class AuthorityLifecycleTest extends TestCase
     private function changeKey()
     {
         return $this->put(route('authorities.clientKey', $this->authority), ['client_public_key' => $this->newKey]);
+    }
+
+    public function test_admin_requests_preserve_deadlines_and_never_follow_redirects(): void
+    {
+        $sent = [];
+        Http::fake(function ($request, $options) use (&$sent) {
+            $this->assertFalse($options['allow_redirects']);
+            $this->assertTrue($request->hasHeader('Accept', 'application/json'));
+            $sent[] = [$request->method(), $request->url(), $options['timeout']];
+            return Http::response([], 302, ['Location' => 'http://other.test/']);
+        });
+
+        $api = new AdminAuthorityApi();
+        $api->authority('unit/1');
+        $api->ownership('unit/1');
+        $api->authorizeNaan('unit/1', '12345');
+        $api->fund('unit/1', 1.0);
+        $api->deactivate('unit/1');
+
+        $url = 'http://admin.test/api/v1/admin/authority/unit%2F1';
+        $this->assertSame([
+            ['GET', $url, 5],
+            ['GET', "$url/ownership", 30],
+            ['POST', "$url/authorize-naan", 60],
+            ['POST', "$url/fund", 120],
+            ['POST', "$url/deactivate", 180],
+        ], $sent);
     }
 
     public function test_registration_conflict_reads_the_existing_uuid_including_inactive_state(): void

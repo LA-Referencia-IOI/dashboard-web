@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Support\Ed25519PublicKey;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
@@ -20,11 +21,23 @@ class AdminAuthorityApi
         return $base . '/api/v1/admin/' . $path;
     }
 
+    private function authorityUrl(string $uuid, string $action = ''): string
+    {
+        $path = 'authority/' . rawurlencode($uuid);
+        return $this->url($action === '' ? $path : $path . '/' . $action);
+    }
+
+    // Each operation keeps its own deadline. Never redirect or replay a write.
+    private function request(int $seconds): PendingRequest
+    {
+        return Http::acceptJson()->withoutRedirecting()->timeout($seconds);
+    }
+
     // A lost response can hide a committed write. Only a read may follow it.
     private function submit(callable $send): ?Response
     {
         try {
-            return $send(Http::acceptJson()->withoutRedirecting()->timeout(180));
+            return $send($this->request(180));
         } catch (ConnectionException $error) {
             return null;
         }
@@ -62,9 +75,9 @@ class AdminAuthorityApi
         return $this->submit(fn ($http) => $http->post($this->url('authority'), $payload));
     }
 
-    public function authority(string $uuid)
+    public function authority(string $uuid): Response
     {
-        return Http::acceptJson()->withoutRedirecting()->timeout(5)->get($this->url('authority/' . rawurlencode($uuid)));
+        return $this->request(5)->get($this->authorityUrl($uuid));
     }
 
     private static function validWalletAddress($address): bool
@@ -103,11 +116,10 @@ class AdminAuthorityApi
         return $this->authorityRecord($uuid, $this->authority($uuid));
     }
 
-    public function fund(string $uuid, float $amount)
+    public function fund(string $uuid, float $amount): Response
     {
-        // Never follow a redirect or automatically retry a money transfer.
-        return Http::acceptJson()->withoutRedirecting()->timeout(120)->post(
-            $this->url('authority/' . rawurlencode($uuid) . '/fund'),
+        return $this->request(120)->post(
+            $this->authorityUrl($uuid, 'fund'),
             ['amount_eth' => $amount]
         );
     }
@@ -115,7 +127,7 @@ class AdminAuthorityApi
     public function masterBalance(): ?float
     {
         try {
-            $response = Http::acceptJson()->withoutRedirecting()->timeout(5)->get($this->url('status'));
+            $response = $this->request(5)->get($this->url('status'));
         } catch (RuntimeException | ConnectionException $error) {
             return null;
         }
@@ -177,18 +189,18 @@ class AdminAuthorityApi
         return $numbers;
     }
 
-    public function authorizeNaan(string $uuid, string $number)
+    public function authorizeNaan(string $uuid, string $number): Response
     {
-        return Http::acceptJson()->withoutRedirecting()->timeout(60)->post(
-            $this->url('authority/' . rawurlencode($uuid) . '/authorize-naan'),
+        return $this->request(60)->post(
+            $this->authorityUrl($uuid, 'authorize-naan'),
             ['naan' => $number]
         );
     }
 
     public function clientKey(string $uuid): ?array
     {
-        $response = Http::acceptJson()->withoutRedirecting()->timeout(5)
-            ->get($this->url('authority/' . rawurlencode($uuid) . '/client-key'));
+        $response = $this->request(5)
+            ->get($this->authorityUrl($uuid, 'client-key'));
         $record = $response->json();
         if (!$response->ok() || !is_array($record) || ($record['uuid'] ?? null) !== $uuid || !is_bool($record['active'] ?? null)
             || !array_key_exists('client_public_key', $record) || ($record['status'] ?? null) === 'error') {
@@ -222,7 +234,7 @@ class AdminAuthorityApi
     public function replaceClientKey(string $uuid, string $publicKey): ?Response
     {
         return $this->submit(fn ($http) => $http->put(
-            $this->url('authority/' . rawurlencode($uuid) . '/client-key'),
+            $this->authorityUrl($uuid, 'client-key'),
             ['client_public_key' => $publicKey]
         ));
     }
@@ -241,8 +253,8 @@ class AdminAuthorityApi
 
     public function ownership(string $uuid): ?array
     {
-        $response = Http::acceptJson()->withoutRedirecting()->timeout(30)
-            ->get($this->url('authority/' . rawurlencode($uuid) . '/ownership'));
+        $response = $this->request(30)
+            ->get($this->authorityUrl($uuid, 'ownership'));
         $count = $response->json('on_chain_count');
 
         // A missing or contradictory count must never enable deactivation.
@@ -256,8 +268,8 @@ class AdminAuthorityApi
 
     public function pids(string $uuid, int $page): ?array
     {
-        $response = Http::acceptJson()->withoutRedirecting()->timeout(180)->get(
-            $this->url('authority/' . rawurlencode($uuid) . '/pids'), ['page' => $page]
+        $response = $this->request(180)->get(
+            $this->authorityUrl($uuid, 'pids'), ['page' => $page]
         );
         $data = $response->json();
         $count = $data['on_chain_count'] ?? null;
@@ -283,7 +295,7 @@ class AdminAuthorityApi
 
     public function deactivate(string $uuid): ?Response
     {
-        return $this->submit(fn ($http) => $http->post($this->url('authority/' . rawurlencode($uuid) . '/deactivate')));
+        return $this->submit(fn ($http) => $http->post($this->authorityUrl($uuid, 'deactivate')));
     }
 
     public function deactivationConfirmed(string $uuid, ?Response $response): bool

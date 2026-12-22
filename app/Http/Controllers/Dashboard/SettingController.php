@@ -2,36 +2,25 @@
 
 namespace App\Http\Controllers\Dashboard;
 
-use App\Http\Controllers\Controller;
-use App\Http\Requests\Dashboard\SettingRequest;
-use App\Models\User;
-use App\Models\Setting;
 use App\Enums\SettingType;
 use App\Enums\StatusType;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Dashboard\SettingRequest;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 
 class SettingController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function index(): View
     {
-        $user = Auth::user();
-
-        return view('dashboard.setting.index', compact('user'));
+        return view('dashboard.setting.index', ['user' => Auth::user()]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request $request
-     * @param  User  $user
-     * @return \Illuminate\Http\Response
-     */
-    public function update(SettingRequest $request, User $user)
+    public function update(SettingRequest $request, User $user): RedirectResponse
     {
         $user->update($request->attributesToSave());
 
@@ -39,26 +28,14 @@ class SettingController extends Controller
             ->with(['message' => 'Changes saved.', 'code' => 'success']);
     }
 
-    public function changeMenu()
+    public function changeMenu(): JsonResponse
     {
-        $currentPosition = Auth::user()->settings(SettingType::CollapseSidebar)
-            ? StatusType::Disabled
-            : StatusType::Activated;
+        $user = Auth::user();
+        $name = SettingType::CollapseSidebar;
+        $next = $user->settings($name) ? StatusType::Disabled : StatusType::Activated;
 
-        $setting = Setting::updateOrCreate(
-            [
-                'user_id' => Auth::user()->id,
-                'name' => SettingType::CollapseSidebar,
-            ],
-            [
-                'value' => $currentPosition,
-            ]
-        );
+        Setting::updateOrCreate(['user_id' => $user->id, 'name' => $name], ['value' => $next]);
 
-        if ($setting) {
-            return response()->json(['message' => 'Menu settings saved.']);
-        } else {
-            return response()->json(['message' => 'Could not save the menu settings.'], 500);
-        }
+        return response()->json(['message' => 'Menu settings saved.']);
     }
 }

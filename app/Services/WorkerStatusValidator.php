@@ -10,6 +10,13 @@ final class WorkerStatusValidator
 
     public static function valid($data, string $detail): bool
     {
+        if (isset($data->error)) {
+            return false;
+        }
+        if ($detail === 'errors') {
+            return self::errorPage($data);
+        }
+
         $full = $detail === 'full';
         $workers = $data->workers ?? null;
         if (!is_object($workers) || !array_intersect(self::WORKERS, array_keys((array) $workers))
@@ -61,6 +68,19 @@ final class WorkerStatusValidator
                 && self::isCount($infra->storage->min_peers ?? 0);
         }
         return true;
+    }
+
+    private static function errorPage($data): bool
+    {
+        // The summary covers all failures, while pagination reflects the active filters.
+        $page = $data->pagination ?? null;
+        return is_array($data->items ?? null)
+            && self::isCount($data->summary->total ?? null)
+            && is_int($page->page ?? null) && $page->page > 0
+            && self::isCount($page->total ?? null)
+            && self::isCount($page->total_pages ?? null)
+            && ($page->total === 0) === ($page->total_pages === 0)
+            && ($page->page > $page->total_pages) === empty($data->items);
     }
 
     private static function process($worker, bool $full): bool

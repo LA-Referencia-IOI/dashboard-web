@@ -771,3 +771,20 @@ at the site root and behind a gateway stripping `/admin`. It read the
 rendered form, rejected a different email, reset the password, rejected
 token reuse and authenticated with the new password. No mail was delivered
 and no deployment was contacted.
+
+### Service and controller simplification
+
+AdminAuthorityApi builds a fresh JSON request per operation and encodes the
+authority UUID as a single path segment. Deadlines remain operation-specific.
+The shared setup never follows redirects or retries a write. Funding and NAAN
+authorization still propagate connection failures to their callers.
+
+WorkerStatusCache owns the full snapshot, lock and expiry. WorkerStatusValidator
+checks both monitoring responses and filtered error pages. WorkerController
+still filters the result by role after the cache lookup. Settings uses the
+authenticated user's sidebar preference and returns the same JSON on success.
+
+Local checks passed on PHP 8.3 with SQLite (227 tests, 3,299 assertions) and
+Node (21 tests). The HTTP fake checked encoded paths, JSON requests, disabled
+redirects and deadlines of 5, 30, 60, 120 and 180 seconds. Two PHP processes
+shared a single simulated 12-second Minter request. No live services were used.

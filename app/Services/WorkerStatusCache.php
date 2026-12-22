@@ -2,13 +2,45 @@
 
 namespace App\Services;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 
 final class WorkerStatusCache
 {
+    private const FULL_TIMEOUT = 30;
+    private const CACHE_SECONDS = 30;
+
     public static function key(string $url): string
     {
         return 'dashboard:worker-status:full:' . sha1(rtrim($url, '/'));
+    }
+
+    /** Fetch a validated, unfiltered snapshot while holding the refresh lock. */
+    public static function full(string $url, bool $refresh, callable $fetch): JsonResponse
+    {
+        $key = self::key($url);
+        $previous = Cache::get($key);
+        if (!$refresh && $previous !== null) {
+            return response()->json($previous['body']);
+        }
+
+        // Hold the lock beyond the HTTP deadline. A waiting refresh can reuse
+        // a result published since it first looked, even if the data is identical.
+        return Cache::lock($key . ':lock', self::FULL_TIMEOUT + 5)->block(5, function () use ($key, $fetch, $previous) {
+            $current = Cache::get($key);
+            if ($current !== null && $current['version'] !== ($previous['version'] ?? null)) {
+                return response()->json($current['body']);
+            }
+
+            if ($current !== null) {
+                Cache::forget($key);
+            }
+            $result = $fetch(self::FULL_TIMEOUT);
+            if ($result->isOk()) {
+                Cache::put($key, ['version' => microtime(true), 'body' => $result->getData()], self::CACHE_SECONDS);
+            }
+            return $result;
+        });
     }
 
     /** Home may read the aggregate but must never trigger a full Minter check. */
