@@ -23,7 +23,7 @@ committed source snapshot; edits to the original checkout need an explicit updat
   `fruitcake/laravel-cors`, `guzzlehttp/guzzle`, `laravel/sanctum`,
   `laravel/tinker`
 - MySQL 8.0 (`dashboard-mysql` service, database `dark`)
-- Node.js and npm for frontend assets
+- Versioned static assets served from `public/`. Node.js is only needed for JavaScript tests.
 
 ---
 

@@ -11,24 +11,33 @@ change the running Dashboard.
 Work from this component directory. Match the deployed PHP 8.0 runtime where
 possible and use Composer with the committed `composer.lock`. Install the PHP
 extensions required by Composer, including PDO MySQL for the application and
-PDO SQLite for the isolated database tests. Install Node/npm for Laravel Mix;
-the repository does not currently specify a tested Node version.
+PDO SQLite for the isolated database tests. Use Node.js with the built-in
+test runner for the JavaScript tests. No npm install or formatting plugin is required.
 
 ```bash
 php --version
 composer install
-npm ci
-npm run dev
-# During asset development:
-npm run watch
-# Before producing deployable assets:
-npm run production
+node --test tests/Integration/*.cjs
 ```
 
-Do not use `composer update` to bootstrap: it changes dependency selection.
-The deployment migration container uses `--no-dev`, while local development
-needs dev dependencies for PHPUnit and IDE helpers. Build assets before
-committing the files used by the deployed application.
+Use the locked PHP dependencies. The deployment migration container uses
+`--no-dev`, while local development needs the test dependencies. Check
+`composer check-platform-reqs --lock --no-dev` on the target runtime.
+The current lock includes `laminas/laminas-code` 4.7.1, which requires
+PHP >= 7.4 and < 8.2. Passing tests with an existing vendor directory on
+PHP 8.3 does not establish clean installation support for that version.
+
+### Static assets
+
+There is no Laravel Mix build step. Commit changes to the served files in
+`public/assets` and update their references in Blade. AdminLTE loads the
+versioned minified files under `public/vendor` directly. Bootstrap's bundle
+includes Popper. Keep referenced fonts, source maps and license notices
+with the assets. The documentation page uses its own styles.
+
+Test both sign-in and authenticated pages behind the gateway prefix.
+The asset regression test checks local URLs in rendered HTML against
+nonempty files in the staged tree. Deploy changes through dark-deployer.
 
 ## Separate local application
 

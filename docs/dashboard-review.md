@@ -788,3 +788,25 @@ Local checks passed on PHP 8.3 with SQLite (227 tests, 3,299 assertions) and
 Node (21 tests). The HTTP fake checked encoded paths, JSON requests, disabled
 redirects and deadlines of 5, 30, 60, 120 and 180 seconds. Two PHP processes
 shared a single simulated 12-second Minter request. No live services were used.
+
+### Static asset review
+
+The managed snapshot serves checked-in files directly. The active AdminLTE
+layout never loaded the Mix outputs. The documentation page requested a
+missing stylesheet and now uses its embedded styles alone. The empty icon
+and unused favicon links were removed. The public tree retains the minified
+libraries used by the layout, referenced source maps, webfonts and the Popper
+license for Bootstrap's bundle. Standalone Popper, iCheck, duplicate library
+builds and unused Font Awesome stylesheets were removed. The two unused
+Portuguese PDFs under `public/files` are absent from this release. Direct
+links to those files will stop working when this revision is deployed.
+
+The repository no longer ships Prettier, its PHP plugin, npm or Yarn manifests
+or lockfiles. Node runs the integration tests with its built-in test runner.
+
+An isolated checkout with existing Composer dependencies and no node_modules
+passed Blade compilation, 228 PHP tests (3,430 assertions), 21 Node tests and
+the two-process cache check. The gateway test checks references on login,
+password reset, documentation and authenticated settings. All 15 local font
+files referenced by the retained CSS were present. External fonts were not
+fetched. No PHP dependency or deployment recipe changed.

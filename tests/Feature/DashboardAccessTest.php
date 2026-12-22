@@ -252,6 +252,33 @@ class DashboardAccessTest extends TestCase
             ->assertOk()->assertViewHas('blockNumber', 'Unavailable');
     }
 
+    public function test_pages_have_local_assets_without_a_frontend_build(): void
+    {
+        $base = 'http://gateway.test/admin';
+        URL::forceRootUrl($base);
+        foreach (['/login', '/documentation', '/password/reset', '/dashboard/settings'] as $path) {
+            if ($path === '/dashboard/settings') {
+                $this->actingAs($this->administrator());
+            }
+            $page = $this->get('http://internal.test' . $path)->assertOk();
+            $page->assertDontSee('css/app.css')->assertDontSee('js/app.js');
+            $html = new \DOMDocument();
+            $html->loadHTML($page->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+            $assets = (new \DOMXPath($html))->query('//script/@src | //link/@href | //img/@src');
+            $this->assertGreaterThan(0, $assets->length);
+            foreach ($assets as $asset) {
+                $url = $asset->value;
+                if (parse_url($url, PHP_URL_HOST) === 'fonts.googleapis.com') {
+                    continue;
+                }
+                $this->assertStringStartsWith($base . '/', $url);
+                $file = public_path(substr(parse_url($url, PHP_URL_PATH), strlen('/admin/')));
+                $this->assertFileExists($file);
+                $this->assertGreaterThan(0, filesize($file), $file);
+            }
+        }
+    }
+
     public function test_documentation_and_sign_in_are_available_behind_the_gateway(): void
     {
         URL::forceRootUrl('http://gateway.test/admin');

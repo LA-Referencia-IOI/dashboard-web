@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>dARK Documentation</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     <style>
+        * { box-sizing: border-box; }
         body {
             font-family: Arial, sans-serif;
             margin: 0;
@@ -62,6 +62,7 @@
             text-align: justify;
         }
         .center-image {
+            max-width: 100%;
             display: block;
             margin-left: auto;
             margin-right: auto;
